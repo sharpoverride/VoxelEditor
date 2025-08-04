@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voxel Game Engine</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: Arial, sans-serif;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            z-index: 100;
+        }
+        
+        #controls {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            z-index: 100;
+        }
+        
+        button {
+            margin: 2px;
+            padding: 5px 10px;
+            background: #333;
+            color: white;
+            border: 1px solid #555;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #555;
+        }
+        
+        button:disabled {
+            background: #222;
+            color: #666;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <div>Voxel Game Engine - Core Architecture Demo</div>
+        <div id="status">Initializing...</div>
+        <div id="fps">FPS: --</div>
+        <div id="mode">Mode: --</div>
+    </div>
+    
+    <div id="controls">
+        <div>Engine Controls:</div>
+        <button id="startBtn" disabled>Start</button>
+        <button id="stopBtn" disabled>Stop</button>
+        <button id="pauseBtn" disabled>Pause</button>
+        <button id="resumeBtn" disabled>Resume</button>
+        <br>
+        <button id="editorModeBtn" disabled>Editor Mode</button>
+        <button id="playModeBtn" disabled>Play Mode</button>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+    
+    <script>
+        // Add some basic UI interaction
+        document.addEventListener('DOMContentLoaded', () => {
+            const statusEl = document.getElementById('status');
+            const fpsEl = document.getElementById('fps');
+            const modeEl = document.getElementById('mode');
+            
+            // This will be populated by the engine when it's available
+            window.engineUI = {
+                updateStatus: (status) => {
+                    if (statusEl) statusEl.textContent = status;
+                },
+                updateFPS: (fps) => {
+                    if (fpsEl) fpsEl.textContent = `FPS: ${fps}`;
+                },
+                updateMode: (mode) => {
+                    if (modeEl) modeEl.textContent = `Mode: ${mode}`;
+                }
+            };
+        });
+    </script>
+</body>
+</html>

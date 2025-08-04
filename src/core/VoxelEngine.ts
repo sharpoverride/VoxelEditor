@@ -1,0 +1,363 @@
+import { IVoxelEngine, EngineOptions } from './interfaces/IVoxelEngine';
+import { IRenderer } from './interfaces/IRenderer';
+import { IPhysicsSystem } from './interfaces/IPhysicsSystem';
+import { IWorldManager } from './interfaces/IWorldManager';
+import { IInputSystem } from './interfaces/IInputSystem';
+import { IAudioSystem } from './interfaces/IAudioSystem';
+import { EventSystem, IEventSystem, EngineEvents } from './events/EventSystem';
+
+export class VoxelEngine implements IVoxelEngine {
+  private renderer: IRenderer | null = null;
+  private physics: IPhysicsSystem | null = null;
+  private world: IWorldManager | null = null;
+  private input: IInputSystem | null = null;
+  private audio: IAudioSystem | null = null;
+  private eventSystem: IEventSystem;
+  
+  private mode: 'editor' | 'play' = 'editor';
+  private initialized = false;
+  private running = false;
+  private paused = false;
+  
+  private lastFrameTime = 0;
+  private animationFrameId: number | null = null;
+  
+  // Performance tracking
+  private frameCount = 0;
+  private lastFPSUpdate = 0;
+  private currentFPS = 0;
+  
+  constructor() {
+    this.eventSystem = new EventSystem();
+    this.setupErrorHandling();
+  }
+
+  async initialize(options: EngineOptions): Promise<void> {
+    if (this.initialized) {
+      throw new Error('Engine is already initialized');
+    }
+
+    try {
+      console.log('Initializing Voxel Engine...');
+      
+      // Initialize systems in dependency order
+      await this.initializeRenderer(options);
+      
+      if (options.enablePhysics !== false) {
+        await this.initializePhysics(options);
+      }
+      
+      await this.initializeWorld(options);
+      await this.initializeInput(options);
+      
+      if (options.enableAudio !== false) {
+        await this.initializeAudio(options);
+      }
+      
+      this.initialized = true;
+      this.eventSystem.emit(EngineEvents.ENGINE_INITIALIZED, { options });
+      
+      console.log('Voxel Engine initialized successfully');
+    } catch (error) {
+      console.error('Failed to initialize Voxel Engine:', error);
+      this.eventSystem.emit(EngineEvents.ERROR, { error, context: 'initialization' });
+      throw error;
+    }
+  }
+
+  private async initializeRenderer(options: EngineOptions): Promise<void> {
+    const { Renderer } = await import('../rendering/Renderer');
+    this.renderer = new Renderer(options.canvas);
+    console.log('Renderer initialized');
+    this.eventSystem.emit(EngineEvents.RENDERER_INITIALIZED);
+  }
+
+  private async initializePhysics(options: EngineOptions): Promise<void> {
+    const { PhysicsWorld } = await import('../physics/PhysicsWorld');
+    this.physics = new PhysicsWorld();
+    console.log('Physics initialized');
+    this.eventSystem.emit(EngineEvents.PHYSICS_INITIALIZED);
+  }
+
+  private async initializeWorld(options: EngineOptions): Promise<void> {
+    const { VoxelWorld } = await import('../voxel/VoxelWorld');
+    this.world = new VoxelWorld(this.physics as any);
+    
+    // Set the scene reference for automatic mesh management
+    if (this.renderer && this.world && 'setScene' in this.world) {
+      (this.world as any).setScene(this.renderer.getScene());
+    }
+    
+    console.log('World initialized');
+    this.eventSystem.emit(EngineEvents.WORLD_INITIALIZED);
+  }
+
+  private async initializeInput(options: EngineOptions): Promise<void> {
+    const { InputManager } = await import('./InputManager');
+    this.input = new InputManager(options.canvas);
+    console.log('Input initialized');
+    this.eventSystem.emit(EngineEvents.INPUT_INITIALIZED);
+  }
+
+  private async initializeAudio(options: EngineOptions): Promise<void> {
+    // Placeholder for audio initialization
+    // This will be implemented in a later task
+    console.log('Audio initialization placeholder');
+    this.eventSystem.emit(EngineEvents.AUDIO_INITIALIZED);
+  }
+
+  start(): void {
+    if (!this.initialized) {
+      throw new Error('Engine must be initialized before starting');
+    }
+    
+    if (this.running) {
+      console.warn('Engine is already running');
+      return;
+    }
+    
+    this.running = true;
+    this.paused = false;
+    this.lastFrameTime = performance.now();
+    this.lastFPSUpdate = this.lastFrameTime;
+    this.frameCount = 0;
+    
+    this.gameLoop();
+    this.eventSystem.emit(EngineEvents.ENGINE_STARTED);
+    
+    console.log('Voxel Engine started');
+  }
+
+  stop(): void {
+    if (!this.running) {
+      return;
+    }
+    
+    this.running = false;
+    this.paused = false;
+    
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+    
+    this.eventSystem.emit(EngineEvents.ENGINE_STOPPED);
+    console.log('Voxel Engine stopped');
+  }
+
+  pause(): void {
+    if (!this.running || this.paused) {
+      return;
+    }
+    
+    this.paused = true;
+    this.eventSystem.emit(EngineEvents.ENGINE_PAUSED);
+    console.log('Voxel Engine paused');
+  }
+
+  resume(): void {
+    if (!this.running || !this.paused) {
+      return;
+    }
+    
+    this.paused = false;
+    this.lastFrameTime = performance.now(); // Reset frame time to avoid large delta
+    this.eventSystem.emit(EngineEvents.ENGINE_RESUMED);
+    console.log('Voxel Engine resumed');
+  }
+
+  private gameLoop = (): void => {
+    if (!this.running) {
+      return;
+    }
+    
+    const currentTime = performance.now();
+    const deltaTime = (currentTime - this.lastFrameTime) / 1000; // Convert to seconds
+    this.lastFrameTime = currentTime;
+    
+    // Update FPS counter
+    this.frameCount++;
+    if (currentTime - this.lastFPSUpdate >= 1000) {
+      this.currentFPS = this.frameCount;
+      this.frameCount = 0;
+      this.lastFPSUpdate = currentTime;
+    }
+    
+    this.eventSystem.emit(EngineEvents.FRAME_START, { deltaTime, fps: this.currentFPS });
+    
+    if (!this.paused) {
+      this.update(deltaTime);
+      this.render();
+    }
+    
+    this.eventSystem.emit(EngineEvents.FRAME_END, { deltaTime, fps: this.currentFPS });
+    
+    this.animationFrameId = requestAnimationFrame(this.gameLoop);
+  };
+
+  update(deltaTime: number): void {
+    // Update input system first
+    if (this.input) {
+      this.input.update();
+    }
+    
+    // Update physics
+    if (this.physics) {
+      this.physics.step(deltaTime);
+    }
+    
+    // Update world (chunk loading, etc.)
+    if (this.world && this.renderer) {
+      const camera = this.renderer.getCamera();
+      if (camera) {
+        this.world.updateChunkLoading(camera.position);
+      }
+    }
+  }
+
+  render(): void {
+    if (this.renderer) {
+      const scene = this.renderer.getScene();
+      const camera = this.renderer.getCamera();
+      if (scene && camera) {
+        this.renderer.render(scene, camera);
+      }
+    }
+  }
+
+  setMode(mode: 'editor' | 'play'): void {
+    if (this.mode === mode) {
+      return;
+    }
+    
+    const previousMode = this.mode;
+    this.mode = mode;
+    
+    this.eventSystem.emit(EngineEvents.MODE_CHANGED, { 
+      previousMode, 
+      currentMode: mode 
+    });
+    
+    console.log(`Engine mode changed from ${previousMode} to ${mode}`);
+  }
+
+  getMode(): 'editor' | 'play' {
+    return this.mode;
+  }
+
+  // System accessors
+  getRenderer(): IRenderer {
+    if (!this.renderer) {
+      throw new Error('Renderer not initialized');
+    }
+    return this.renderer;
+  }
+
+  getPhysics(): IPhysicsSystem {
+    if (!this.physics) {
+      throw new Error('Physics system not initialized');
+    }
+    return this.physics;
+  }
+
+  getWorld(): IWorldManager {
+    if (!this.world) {
+      throw new Error('World manager not initialized');
+    }
+    return this.world;
+  }
+
+  getInput(): IInputSystem {
+    if (!this.input) {
+      throw new Error('Input system not initialized');
+    }
+    return this.input;
+  }
+
+  getAudio(): IAudioSystem {
+    if (!this.audio) {
+      throw new Error('Audio system not initialized');
+    }
+    return this.audio;
+  }
+
+  // State queries
+  isInitialized(): boolean {
+    return this.initialized;
+  }
+
+  isRunning(): boolean {
+    return this.running;
+  }
+
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  getCurrentFPS(): number {
+    return this.currentFPS;
+  }
+
+  // Event system access
+  getEventSystem(): IEventSystem {
+    return this.eventSystem;
+  }
+
+  dispose(): void {
+    console.log('Disposing Voxel Engine...');
+    
+    this.stop();
+    
+    // Dispose systems in reverse order
+    if (this.audio) {
+      this.audio.dispose();
+      this.audio = null;
+    }
+    
+    if (this.input) {
+      this.input.dispose();
+      this.input = null;
+    }
+    
+    if (this.world) {
+      this.world.dispose();
+      this.world = null;
+    }
+    
+    if (this.physics) {
+      this.physics.dispose();
+      this.physics = null;
+    }
+    
+    if (this.renderer) {
+      this.renderer.dispose();
+      this.renderer = null;
+    }
+    
+    this.eventSystem.clear();
+    this.initialized = false;
+    
+    console.log('Voxel Engine disposed');
+  }
+
+  private setupErrorHandling(): void {
+    // Global error handling
+    window.addEventListener('error', (event) => {
+      this.eventSystem.emit(EngineEvents.ERROR, {
+        error: event.error,
+        context: 'global',
+        message: event.message,
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno
+      });
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      this.eventSystem.emit(EngineEvents.ERROR, {
+        error: event.reason,
+        context: 'unhandled_promise_rejection'
+      });
+    });
+  }
+}
