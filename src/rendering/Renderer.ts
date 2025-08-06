@@ -56,8 +56,8 @@ export class Renderer implements IRenderer {
 
   private initializeScene(): void {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x87CEEB); // Sky blue
-    this.scene.fog = new THREE.Fog(0x87CEEB, 10, 1000);
+    this.scene.background = new THREE.Color(0x87CEEB); // Sky blue for water world
+    this.scene.fog = new THREE.Fog(0xA4D3E8, 50, 500); // Light blue fog for ocean atmosphere
   }
 
   private initializeCamera(): void {
@@ -68,9 +68,9 @@ export class Renderer implements IRenderer {
       1000 // Far plane
     );
     
-    // Set initial camera position to look at terrain
-    this.camera.position.set(0, 60, 0);
-    this.camera.lookAt(0, 50, 0);
+    // Set initial camera position above water level
+    this.camera.position.set(0, 15, 0);
+    this.camera.lookAt(10, 8, 10);
   }
 
   private initializeLighting(): void {

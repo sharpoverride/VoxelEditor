@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { IWorldManager, Voxel, VoxelChunk, BoundingBox, WorldMetadata } from '../core/interfaces/IWorldManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { IslandGenerator } from './IslandGenerator';
 
 export interface VoxelType {
   id: number;
@@ -44,14 +45,18 @@ export class VoxelWorld implements IWorldManager {
   // Materials
   private voxelMaterial: THREE.MeshLambertMaterial;
   
+  // Island generation
+  private islandGenerator: IslandGenerator;
+  
   constructor(physics: PhysicsWorld) {
     this.physics = physics;
     this.initializeVoxelTypes();
     this.initializeMaterials();
+    this.islandGenerator = new IslandGenerator(42); // Fixed seed for consistent world
   }
 
   private initializeVoxelTypes(): void {
-    // Define basic voxel types
+    // Define voxel types for island world
     this.voxelTypes.set(0, {
       id: 0,
       name: 'air',
@@ -90,6 +95,46 @@ export class VoxelWorld implements IWorldManager {
       color: 0xDEB887,
       solid: true,
       transparent: false
+    });
+    
+    this.voxelTypes.set(5, {
+      id: 5,
+      name: 'deep_water',
+      color: 0x1e3a8a,
+      solid: false,
+      transparent: true
+    });
+    
+    this.voxelTypes.set(6, {
+      id: 6,
+      name: 'water',
+      color: 0x3b82f6,
+      solid: false,
+      transparent: true
+    });
+    
+    this.voxelTypes.set(7, {
+      id: 7,
+      name: 'sand',
+      color: 0xfbbf24,
+      solid: true,
+      transparent: false
+    });
+    
+    this.voxelTypes.set(8, {
+      id: 8,
+      name: 'clay_roof',
+      color: 0xdc2626,
+      solid: true,
+      transparent: false
+    });
+    
+    this.voxelTypes.set(9, {
+      id: 9,
+      name: 'crops',
+      color: 0x16a34a,
+      solid: false,
+      transparent: true
     });
   }
 
@@ -298,7 +343,7 @@ export class VoxelWorld implements IWorldManager {
       return;
     }
     
-    // Simple terrain generation
+    // Island-based terrain generation
     for (let x = 0; x < this.chunkSize; x++) {
       for (let z = 0; z < this.chunkSize; z++) {
         for (let y = 0; y < this.chunkSize; y++) {
@@ -308,18 +353,20 @@ export class VoxelWorld implements IWorldManager {
           
           const voxelIndex = this.getVoxelIndex(x, y, z);
           
-          // Simple height-based terrain
-          const heightMap = this.getHeightAt(worldX, worldZ);
+          // Get base terrain type from island generator
+          let voxelType = this.islandGenerator.getVoxelTypeAt(worldX, worldY, worldZ);
           
-          if (worldY < heightMap - 3) {
-            chunk.voxels[voxelIndex] = 1; // Stone
-          } else if (worldY < heightMap - 1) {
-            chunk.voxels[voxelIndex] = 2; // Dirt
-          } else if (worldY < heightMap) {
-            chunk.voxels[voxelIndex] = 3; // Grass
-          } else {
-            chunk.voxels[voxelIndex] = 0; // Air
+          // Check for village structures
+          const structures = this.islandGenerator.getStructuresAt(worldX, worldY, worldZ, this.chunkSize);
+          for (const structure of structures) {
+            const structureVoxel = this.islandGenerator.generateStructureVoxels(structure, worldX, worldY, worldZ);
+            if (structureVoxel !== 0) {
+              voxelType = structureVoxel;
+              break; // First structure wins
+            }
           }
+          
+          chunk.voxels[voxelIndex] = voxelType;
         }
       }
     }
@@ -332,14 +379,7 @@ export class VoxelWorld implements IWorldManager {
   }
 
   private getHeightAt(x: number, z: number): number {
-    // Simple noise-based height generation
-    const scale = 0.1;
-    const amplitude = 5;
-    const baseHeight = 10;
-    
-    // Simple pseudo-random height using sin/cos
-    const height = Math.sin(x * scale) * Math.cos(z * scale) * amplitude + baseHeight;
-    return Math.floor(height);
+    return this.islandGenerator.getHeightAt(x, z);
   }
 
   private async generateChunkMesh(chunk: Chunk): Promise<void> {
