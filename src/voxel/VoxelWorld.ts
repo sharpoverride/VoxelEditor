@@ -43,7 +43,7 @@ export class VoxelWorld implements IWorldManager {
   private voxelTypes: Map<number, VoxelType> = new Map();
   
   // Materials
-  private voxelMaterial: THREE.MeshLambertMaterial;
+  private voxelMaterial!: THREE.MeshLambertMaterial;
   
   // Island generation
   private islandGenerator: IslandGenerator;

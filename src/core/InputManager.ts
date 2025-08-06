@@ -4,9 +4,7 @@ import {
   KeyboardState, 
   MouseState, 
   TouchState, 
-  GamepadState,
-  TouchPoint,
-  GestureState
+  GamepadState
 } from './interfaces/IInputSystem';
 
 export interface InputState {
@@ -24,22 +22,21 @@ export interface InputState {
 
 export class InputManager implements IInputSystem {
   private canvas: HTMLCanvasElement;
-  private state: InputState;
-  private previousState: InputState;
+  private state!: InputState;
+  private previousState!: InputState;
   private previousMouseX: number = 0;
   private previousMouseY: number = 0;
   private keyBindings: Map<string, string> = new Map();
-  private mouseSensitivity: number = 1.0;
   
   // Event listeners
-  private keyDownListener: (event: KeyboardEvent) => void;
-  private keyUpListener: (event: KeyboardEvent) => void;
-  private mouseDownListener: (event: MouseEvent) => void;
-  private mouseUpListener: (event: MouseEvent) => void;
-  private mouseMoveListener: (event: MouseEvent) => void;
-  private mouseWheelListener: (event: WheelEvent) => void;
-  private pointerLockChangeListener: () => void;
-  private contextMenuListener: (event: Event) => void;
+  private keyDownListener!: (event: KeyboardEvent) => void;
+  private keyUpListener!: (event: KeyboardEvent) => void;
+  private mouseDownListener!: (event: MouseEvent) => void;
+  private mouseUpListener!: (event: MouseEvent) => void;
+  private mouseMoveListener!: (event: MouseEvent) => void;
+  private mouseWheelListener!: (event: WheelEvent) => void;
+  private pointerLockChangeListener!: () => void;
+  private contextMenuListener!: (event: Event) => void;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;

@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { IRenderer, GraphicsQuality, LODLevel, AAType } from '../core/interfaces/IRenderer';
 
 export class Renderer implements IRenderer {
-  private renderer: THREE.WebGLRenderer;
-  private scene: THREE.Scene;
-  private camera: THREE.PerspectiveCamera;
+  private renderer!: THREE.WebGLRenderer;
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
   private canvas: HTMLCanvasElement;
   
   // Lighting
-  private ambientLight: THREE.AmbientLight;
-  private directionalLight: THREE.DirectionalLight;
+  private ambientLight!: THREE.AmbientLight;
+  private directionalLight!: THREE.DirectionalLight;
   
   // Post-processing and effects
   private clock: THREE.Clock;
