@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { IRenderer } from '../core/interfaces/IRenderer';
+import { IRenderer, GraphicsQuality, LODLevel, AAType } from '../core/interfaces/IRenderer';
 
 export class Renderer implements IRenderer {
   private renderer: THREE.WebGLRenderer;
@@ -68,9 +68,9 @@ export class Renderer implements IRenderer {
       1000 // Far plane
     );
     
-    // Set initial camera position above water level
-    this.camera.position.set(0, 15, 0);
-    this.camera.lookAt(10, 8, 10);
+    // Set initial camera position to view islands - positioned above sea level looking towards likely island locations
+    this.camera.position.set(32, 18, 32);
+    this.camera.lookAt(64, 10, 64);
   }
 
   private initializeLighting(): void {
@@ -227,5 +227,32 @@ export class Renderer implements IRenderer {
 
   removeFromScene(object: THREE.Object3D): void {
     this.scene.remove(object);
+  }
+
+  // Additional IRenderer interface methods
+  setCamera(camera: THREE.Camera): void {
+    this.camera = camera as THREE.PerspectiveCamera;
+  }
+
+  setRenderDistance(_distance: number): void {
+    // Implement render distance logic if needed for voxel culling
+  }
+
+  setLODLevels(_levels: LODLevel[]): void {
+    // Implement LOD logic if needed for voxel rendering
+  }
+
+  setGraphicsQuality(_quality: GraphicsQuality): void {
+    // Implement graphics quality settings
+  }
+
+  enableShadows(enabled: boolean): void {
+    this.renderer.shadowMap.enabled = enabled;
+    this.directionalLight.castShadow = enabled;
+  }
+
+  setAntiAliasing(_type: AAType): void {
+    // Anti-aliasing configuration - would require renderer recreation
+    // for now, this is a stub
   }
 }

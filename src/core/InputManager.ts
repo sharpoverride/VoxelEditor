@@ -1,4 +1,13 @@
-import { IInputSystem } from './interfaces/IInputSystem';
+import * as THREE from 'three';
+import { 
+  IInputSystem, 
+  KeyboardState, 
+  MouseState, 
+  TouchState, 
+  GamepadState,
+  TouchPoint,
+  GestureState
+} from './interfaces/IInputSystem';
 
 export interface InputState {
   keys: { [key: string]: boolean };
@@ -16,8 +25,11 @@ export interface InputState {
 export class InputManager implements IInputSystem {
   private canvas: HTMLCanvasElement;
   private state: InputState;
+  private previousState: InputState;
   private previousMouseX: number = 0;
   private previousMouseY: number = 0;
+  private keyBindings: Map<string, string> = new Map();
+  private mouseSensitivity: number = 1.0;
   
   // Event listeners
   private keyDownListener: (event: KeyboardEvent) => void;
@@ -48,6 +60,9 @@ export class InputManager implements IInputSystem {
       },
       pointerLocked: false
     };
+    
+    // Deep copy for previous state tracking
+    this.previousState = JSON.parse(JSON.stringify(this.state));
   }
 
   private setupEventListeners(): void {
@@ -136,6 +151,9 @@ export class InputManager implements IInputSystem {
 
   // IInputSystem interface implementation
   update(): void {
+    // Store previous state for "just pressed" detection
+    this.previousState = JSON.parse(JSON.stringify(this.state));
+    
     // Reset delta values and wheel
     this.state.mouse.deltaX = 0;
     this.state.mouse.deltaY = 0;
@@ -241,5 +259,69 @@ export class InputManager implements IInputSystem {
 
   unbindKeyboardShortcuts(): void {
     document.removeEventListener('keydown', this.handleKeyboardShortcuts.bind(this));
+  }
+
+  // IInputSystem interface methods - additional required methods
+  getKeyboardState(): KeyboardState {
+    return this.state.keys;
+  }
+
+  getMouseState(): MouseState {
+    return {
+      position: new THREE.Vector2(this.state.mouse.x, this.state.mouse.y),
+      deltaPosition: new THREE.Vector2(this.state.mouse.deltaX, this.state.mouse.deltaY),
+      buttons: Object.values(this.state.mouse.buttons),
+      wheel: this.state.mouse.wheel
+    };
+  }
+
+  getTouchState(): TouchState {
+    // Simplified touch state - not implemented for desktop
+    return {
+      touches: [],
+      gestures: {
+        pinchScale: 1,
+        pinchDelta: 0,
+        rotation: 0,
+        rotationDelta: 0
+      }
+    };
+  }
+
+  getGamepadState(_index: number): GamepadState {
+    // Simplified gamepad state - not implemented
+    return {
+      connected: false,
+      axes: [],
+      buttons: []
+    };
+  }
+
+  isKeyJustPressed(key: string): boolean {
+    return !!this.state.keys[key] && !this.previousState.keys[key];
+  }
+
+  isKeyJustReleased(key: string): boolean {
+    return !this.state.keys[key] && !!this.previousState.keys[key];
+  }
+
+  isMouseButtonJustPressed(button: number): boolean {
+    return !!this.state.mouse.buttons[button] && !this.previousState.mouse.buttons[button];
+  }
+
+  isMouseButtonJustReleased(button: number): boolean {
+    return !this.state.mouse.buttons[button] && !!this.previousState.mouse.buttons[button];
+  }
+
+  setMouseSensitivity(sensitivity: number): void {
+    this.mouseSensitivity = sensitivity;
+  }
+
+  setKeyBinding(action: string, key: string): void {
+    this.keyBindings.set(action, key);
+  }
+
+  getKeyBinding(action: string): string {
+    return this.keyBindings.get(action) || '';
   }
 }
