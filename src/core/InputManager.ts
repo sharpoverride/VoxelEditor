@@ -89,8 +89,9 @@ export class InputManager implements IInputSystem {
     this.canvas.addEventListener('contextmenu', this.contextMenuListener);
 
     // Request pointer lock on canvas click
-    this.canvas.addEventListener('click', () => {
+    this.canvas.addEventListener('click', (event) => {
       if (!this.state.pointerLocked) {
+        event.preventDefault();
         this.requestPointerLock();
       }
     });
@@ -151,9 +152,8 @@ export class InputManager implements IInputSystem {
     // Store previous state for "just pressed" detection
     this.previousState = JSON.parse(JSON.stringify(this.state));
     
-    // Reset delta values and wheel
-    this.state.mouse.deltaX = 0;
-    this.state.mouse.deltaY = 0;
+    // Note: Don't reset mouse deltas here - they need to persist for camera reading
+    // Mouse deltas will be reset after camera processing
     this.state.mouse.wheel = 0;
   }
 
@@ -320,5 +320,11 @@ export class InputManager implements IInputSystem {
 
   getKeyBinding(action: string): string {
     return this.keyBindings.get(action) || '';
+  }
+
+  // Reset mouse deltas after camera processing
+  resetMouseDeltas(): void {
+    this.state.mouse.deltaX = 0;
+    this.state.mouse.deltaY = 0;
   }
 }

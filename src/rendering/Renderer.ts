@@ -203,20 +203,26 @@ export class Renderer implements IRenderer {
       this.camera.position.y -= moveSpeed;
     }
     
-    // Mouse look
+    // Mouse look - only when pointer is locked
     if (input.isPointerLocked && input.isPointerLocked()) {
       const mouseDelta = input.getMouseDelta();
-      if (mouseDelta) {
-        // Horizontal rotation (yaw)
-        this.camera.rotateY(-mouseDelta.x * this.mouseSensitivity);
+      if (mouseDelta && (mouseDelta.x !== 0 || mouseDelta.y !== 0)) {
+        // Horizontal rotation (yaw) - rotate around world Y axis
+        this.camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), -mouseDelta.x * this.mouseSensitivity);
         
-        // Vertical rotation (pitch)
+        // Vertical rotation (pitch) - rotate around local X axis with limits
         const euler = new THREE.Euler(0, 0, 0, 'YXZ');
         euler.setFromQuaternion(this.camera.quaternion);
         euler.x -= mouseDelta.y * this.mouseSensitivity;
-        euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
+        // Clamp pitch to prevent camera flipping
+        euler.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, euler.x));
         this.camera.quaternion.setFromEuler(euler);
       }
+    }
+    
+    // Reset mouse deltas after processing
+    if (input.resetMouseDeltas) {
+      input.resetMouseDeltas();
     }
   }
 
