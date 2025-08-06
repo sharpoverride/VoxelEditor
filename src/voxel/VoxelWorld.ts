@@ -333,9 +333,9 @@ export class VoxelWorld implements IWorldManager {
 
   private getHeightAt(x: number, z: number): number {
     // Simple noise-based height generation
-    const scale = 0.01;
-    const amplitude = 10;
-    const baseHeight = 50;
+    const scale = 0.1;
+    const amplitude = 5;
+    const baseHeight = 10;
     
     // Simple pseudo-random height using sin/cos
     const height = Math.sin(x * scale) * Math.cos(z * scale) * amplitude + baseHeight;

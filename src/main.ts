@@ -154,6 +154,38 @@ function updateUIButtons() {
   playModeBtn.disabled = !isInitialized || currentMode === 'play';
 }
 
+// Set up keyboard shortcuts
+function setupKeyboardShortcuts() {
+  // Listen for Ctrl+C or Escape to stop engine
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      if (engineInstance && engineInstance.isRunning()) {
+        console.log('Stopping engine via keyboard shortcut (Ctrl+C)');
+        engineInstance.stop();
+      }
+    }
+    
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      // Exit pointer lock
+      document.exitPointerLock();
+      if (engineInstance && engineInstance.isRunning()) {
+        console.log('Stopping engine via Escape key');
+        engineInstance.stop();
+      }
+    }
+  });
+
+  // Listen for custom stop engine event
+  document.addEventListener('stopEngine', () => {
+    if (engineInstance && engineInstance.isRunning()) {
+      console.log('Stopping engine via custom event');
+      engineInstance.stop();
+    }
+  });
+}
+
 // Set up UI event handlers
 function setupUIHandlers() {
   const startBtn = document.getElementById('startBtn');
@@ -203,10 +235,12 @@ function setupUIHandlers() {
 // Initialize when DOM is ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
+    setupKeyboardShortcuts();
     setupUIHandlers();
     initializeEngine();
   });
 } else {
+  setupKeyboardShortcuts();
   setupUIHandlers();
   initializeEngine();
 }

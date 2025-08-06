@@ -14,6 +14,10 @@ export class Renderer implements IRenderer {
   // Post-processing and effects
   private clock: THREE.Clock;
   
+  // Camera controls
+  private cameraSpeed: number = 10;
+  private mouseSensitivity: number = 0.002;
+  
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.clock = new THREE.Clock();
@@ -64,9 +68,9 @@ export class Renderer implements IRenderer {
       1000 // Far plane
     );
     
-    // Set initial camera position
-    this.camera.position.set(10, 10, 10);
-    this.camera.lookAt(0, 0, 0);
+    // Set initial camera position to look at terrain
+    this.camera.position.set(0, 60, 0);
+    this.camera.lookAt(0, 50, 0);
   }
 
   private initializeLighting(): void {
@@ -164,6 +168,56 @@ export class Renderer implements IRenderer {
 
   getElapsedTime(): number {
     return this.clock.getElapsedTime();
+  }
+
+  // Camera movement methods
+  updateCamera(input: any, deltaTime: number): void {
+    if (!input) return;
+    
+    const moveSpeed = this.cameraSpeed * deltaTime;
+    const direction = new THREE.Vector3();
+    const right = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    
+    // Get camera direction vectors
+    this.camera.getWorldDirection(direction);
+    right.crossVectors(direction, up).normalize();
+    
+    // Movement
+    if (input.isMovingForward && input.isMovingForward()) {
+      this.camera.position.addScaledVector(direction, moveSpeed);
+    }
+    if (input.isMovingBackward && input.isMovingBackward()) {
+      this.camera.position.addScaledVector(direction, -moveSpeed);
+    }
+    if (input.isMovingLeft && input.isMovingLeft()) {
+      this.camera.position.addScaledVector(right, -moveSpeed);
+    }
+    if (input.isMovingRight && input.isMovingRight()) {
+      this.camera.position.addScaledVector(right, moveSpeed);
+    }
+    if (input.isJumping && input.isJumping()) {
+      this.camera.position.y += moveSpeed;
+    }
+    if (input.isCrouching && input.isCrouching()) {
+      this.camera.position.y -= moveSpeed;
+    }
+    
+    // Mouse look
+    if (input.isPointerLocked && input.isPointerLocked()) {
+      const mouseDelta = input.getMouseDelta();
+      if (mouseDelta) {
+        // Horizontal rotation (yaw)
+        this.camera.rotateY(-mouseDelta.x * this.mouseSensitivity);
+        
+        // Vertical rotation (pitch)
+        const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+        euler.setFromQuaternion(this.camera.quaternion);
+        euler.x -= mouseDelta.y * this.mouseSensitivity;
+        euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
+        this.camera.quaternion.setFromEuler(euler);
+      }
+    }
   }
 
   // IRenderer interface methods for scene management

@@ -199,6 +199,11 @@ export class VoxelEngine implements IVoxelEngine {
     // Update input system first
     if (this.input) {
       this.input.update();
+      
+      // Update camera with input
+      if (this.renderer && 'updateCamera' in this.renderer) {
+        (this.renderer as any).updateCamera(this.input, deltaTime);
+      }
     }
     
     // Update physics

@@ -227,4 +227,19 @@ export class InputManager implements IInputSystem {
   getState(): InputState {
     return { ...this.state };
   }
+
+  // Handle engine stop with Ctrl+C
+  handleKeyboardShortcuts(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+      document.dispatchEvent(new CustomEvent('stopEngine'));
+    }
+  }
+
+  bindKeyboardShortcuts(): void {
+    document.addEventListener('keydown', this.handleKeyboardShortcuts.bind(this));
+  }
+
+  unbindKeyboardShortcuts(): void {
+    document.removeEventListener('keydown', this.handleKeyboardShortcuts.bind(this));
+  }
 }
