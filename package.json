@@ -10,10 +10,17 @@
     "lint": "eslint src --ext .ts,.tsx",
     "format": "prettier --write src/**/*.{ts,tsx,css,html}"
   },
-  "keywords": ["voxel", "editor", "3d", "game", "physics"],
+  "keywords": [
+    "voxel",
+    "editor",
+    "3d",
+    "game",
+    "physics"
+  ],
   "author": "Voxel Editor Team",
   "license": "MIT",
   "devDependencies": {
+    "@types/babylonjs": "^2.3.31",
     "@types/node": "^20.10.0",
     "@types/three": "^0.158.3",
     "@typescript-eslint/eslint-plugin": "^6.13.0",
@@ -24,11 +31,15 @@
     "vite": "^5.0.0"
   },
   "dependencies": {
-    "three": "^0.158.0",
+    "@babylonjs/core": "^8.21.0",
+    "@babylonjs/gui": "^8.21.0",
+    "@babylonjs/inspector": "^8.21.0",
+    "@babylonjs/materials": "^8.21.0",
+    "@types/dat.gui": "^0.7.13",
     "cannon-es": "^0.20.0",
     "dat.gui": "^0.7.9",
-    "@types/dat.gui": "^0.7.13",
-    "tweakpane": "^4.0.1",
-    "nipplejs": "^0.10.1"
+    "nipplejs": "^0.10.1",
+    "three": "^0.158.0",
+    "tweakpane": "^4.0.1"
   }
 }

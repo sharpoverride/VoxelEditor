@@ -66,9 +66,11 @@ export class VoxelEngine implements IVoxelEngine {
   }
 
   private async initializeRenderer(options: EngineOptions): Promise<void> {
-    const { Renderer } = await import('../rendering/Renderer');
-    this.renderer = new Renderer(options.canvas);
-    console.log('Renderer initialized');
+    console.log('🎨 Initializing BabylonRenderer with canvas:', options.canvas);
+    const { BabylonRenderer } = await import('../rendering/BabylonRenderer');
+    console.log('⚡ BabylonRenderer class imported, creating instance...');
+    this.renderer = new BabylonRenderer(options.canvas);
+    console.log('✨ Babylon.js Renderer initialized with instanced meshes');
     this.eventSystem.emit(EngineEvents.RENDERER_INITIALIZED);
   }
 
@@ -80,15 +82,15 @@ export class VoxelEngine implements IVoxelEngine {
   }
 
   private async initializeWorld(options: EngineOptions): Promise<void> {
-    const { VoxelWorld } = await import('../voxel/VoxelWorld');
-    this.world = new VoxelWorld(this.physics as any);
-    
-    // Set the scene reference for automatic mesh management
-    if (this.renderer && this.world && 'setScene' in this.world) {
-      (this.world as any).setScene(this.renderer.getScene());
+    const { BabylonVoxelWorld } = await import('../voxel/BabylonVoxelWorld');
+    this.world = new BabylonVoxelWorld(this.physics as any);
+
+    // Set the renderer reference for ThinInstance updates
+    if (this.renderer && this.world && 'setRenderer' in this.world) {
+      (this.world as any).setRenderer(this.renderer);
     }
-    
-    console.log('World initialized');
+
+    console.log('Babylon.js Voxel World initialized');
     this.eventSystem.emit(EngineEvents.WORLD_INITIALIZED);
   }
 
