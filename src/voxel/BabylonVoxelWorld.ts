@@ -81,10 +81,11 @@ export class BabylonVoxelWorld implements IWorldManager {
       transparent: false
     });
     
+    // Repurpose id 3 to be dirt-like surface (formerly grass)
     this.voxelTypes.set(3, {
       id: 3,
-      name: 'grass',
-      color: 0x4CAF50, // Vibrant green
+      name: 'topsoil',
+      color: 0x7A5230, // Brown topsoil/dirt-like
       solid: true,
       transparent: false
     });
@@ -135,6 +136,15 @@ export class BabylonVoxelWorld implements IWorldManager {
       color: 0x8BC34A, // Fresh green crops
       solid: false,
       transparent: true
+    });
+
+    // New true grass voxel with vibrant green
+    this.voxelTypes.set(10, {
+      id: 10,
+      name: 'grass',
+      color: 0x4CAF50, // Vibrant green grass
+      solid: true,
+      transparent: false
     });
   }
 

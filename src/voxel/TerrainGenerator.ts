@@ -35,11 +35,17 @@ export class TerrainGenerator {
 
     // Below surface: stone/dirt layers
     if (worldY < surfaceY - 3) return 1; // stone
-    if (worldY < surfaceY - 1) return 2; // dirt
+    if (worldY < surfaceY - 1) return 2; // dirt (subsurface)
 
     // Surface material assignment
     if (worldY === surfaceY) {
-      return 3; // grass for surfaces above the beach band
+      // Use topsoil/dirt-like (id 3) for lower elevations above beach,
+      // and real green grass (id 10) for higher elevations
+      if (surfaceY <= this.seaLevel + 3) {
+        return 3; // topsoil (brown)
+      } else {
+        return 10; // green grass
+      }
     }
 
     // Air elsewhere (water handled by plane in renderer)
