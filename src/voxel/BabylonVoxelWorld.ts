@@ -379,77 +379,33 @@ export class BabylonVoxelWorld implements IWorldManager {
       return chunk.voxels[idx] === 0;
     };
 
-    // Temporary map to group contiguous surface components for tiny-island skipping
-    const visited = new Uint8Array(this.chunkSize * this.chunkSize * this.chunkSize);
-    const getIndex = (ix: number, iy: number, iz: number) => this.getVoxelIndex(ix, iy, iz);
-
-    const neighbors = [
-      [1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]
-    ];
-
     for (let x = 0; x < this.chunkSize; x++) {
       for (let z = 0; z < this.chunkSize; z++) {
         for (let y = 0; y < this.chunkSize; y++) {
-          const idx = getIndex(x,y,z);
-          const voxelType = chunk.voxels[idx];
+          const voxelIndex = this.getVoxelIndex(x, y, z);
+          const voxelType = chunk.voxels[voxelIndex];
           if (voxelType === 0) continue;
           if (!isAirAbove(x, y, z)) continue;
-          if (visited[idx]) continue;
 
-          // BFS to collect this surface component
-          const queue: [number, number, number][] = [[x,y,z]];
-          visited[idx] = 1;
-          const component: { x:number,y:number,z:number, voxelType:number }[] = [];
-
-          while (queue.length) {
-            const [cx, cy, cz] = queue.shift()!;
-            const cidx = getIndex(cx, cy, cz);
-            const ctype = chunk.voxels[cidx];
-            if (ctype === 0) continue;
-            if (!isAirAbove(cx, cy, cz)) continue;
-
-            component.push({ x: cx, y: cy, z: cz, voxelType: ctype });
-
-            for (const [dx,dy,dz] of neighbors) {
-              const nx = cx + dx, ny = cy + dy, nz = cz + dz;
-              if (nx < 0 || nx >= this.chunkSize || ny < 0 || ny >= this.chunkSize || nz < 0 || nz >= this.chunkSize) continue;
-              const nidx = getIndex(nx, ny, nz);
-              if (visited[nidx]) continue;
-              const ntype = chunk.voxels[nidx];
-              if (ntype === 0) continue;
-              if (!isAirAbove(nx, ny, nz)) continue;
-              visited[nidx] = 1;
-              queue.push([nx, ny, nz]);
-            }
-          }
-
-          // Skip tiny island components sized 3..25 voxels
-          if (component.length >= 3 && component.length <= 25) {
-            continue;
-          }
-
-          // Emit instances for this component
-          for (const v of component) {
-            const worldX = chunk.x * this.chunkSize + v.x;
-            const worldY = chunk.y * this.chunkSize + v.y;
-            const worldZ = chunk.z * this.chunkSize + v.z;
-
-            const voxelInfo = this.voxelTypes.get(v.voxelType);
-            if (!voxelInfo) continue;
-
-            const baseColor = new Color3().fromHexString('#' + voxelInfo.color.toString(16).padStart(6, '0'));
-            const variation = 0.06;
-            const r = Math.max(0, Math.min(1, baseColor.r + (Math.random() - 0.5) * variation));
-            const g = Math.max(0, Math.min(1, baseColor.g + (Math.random() - 0.5) * variation));
-            const b = Math.max(0, Math.min(1, baseColor.b + (Math.random() - 0.5) * variation));
-            const finalColor = new Color3(r, g, b);
-
-            chunk.voxelInstanceData.push({
-              position: new Vector3(worldX, worldY, worldZ),
-              voxelType: v.voxelType,
-              color: finalColor
-            });
-          }
+          const voxelInfo = this.voxelTypes.get(voxelType);
+          if (!voxelInfo) continue;
+          
+          const worldX = chunk.x * this.chunkSize + x;
+          const worldY = chunk.y * this.chunkSize + y;
+          const worldZ = chunk.z * this.chunkSize + z;
+          
+          const baseColor = new Color3().fromHexString('#' + voxelInfo.color.toString(16).padStart(6, '0'));
+          const variation = 0.08;
+          const r = Math.max(0, Math.min(1, baseColor.r + (Math.random() - 0.5) * variation));
+          const g = Math.max(0, Math.min(1, baseColor.g + (Math.random() - 0.5) * variation));
+          const b = Math.max(0, Math.min(1, baseColor.b + (Math.random() - 0.5) * variation));
+          const finalColor = new Color3(r, g, b);
+          
+          chunk.voxelInstanceData.push({
+            position: new Vector3(worldX, worldY, worldZ),
+            voxelType,
+            color: finalColor
+          });
         }
       }
     }

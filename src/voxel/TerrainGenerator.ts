@@ -32,17 +32,15 @@ export class TerrainGenerator {
     if (worldY < surfaceY - 3) return 1; // stone
     if (worldY < surfaceY - 1) return 2; // dirt
 
-    // Shoreline and river banks -> sand preference
-    const nearSea = (worldY === this.seaLevel) && surfaceY >= this.seaLevel; // exact shoreline is sand
-    const nearShoreBand = (worldY === this.seaLevel + 1 || worldY === this.seaLevel + 2) && surfaceY >= worldY; // widen beach to +2
-    const nearRiverBank = result.isRiver && Math.abs(worldY - surfaceY) <= this.riverBankSandWidth;
-
-    if (nearSea || nearShoreBand || nearRiverBank) {
-      return 7; // sand
+    // Surface material assignment
+    if (worldY === surfaceY) {
+      // Guarantee beaches: if surface is at or within 2 blocks above sea level, use sand
+      if (surfaceY <= this.seaLevel + 2) {
+        return 7; // sand
+      }
+      // Otherwise grass for typical inland
+      return 3; // grass
     }
-
-    // Inland surface
-    if (worldY === surfaceY && surfaceY > this.seaLevel + 2) return 3; // grass
 
     // Air elsewhere (water handled by plane in renderer)
     return 0;
