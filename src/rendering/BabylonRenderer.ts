@@ -11,7 +11,8 @@ import {
   CascadedShadowGenerator,
   PostProcess,
   UniversalCamera,
-  Mesh
+  Mesh,
+  Matrix
 } from '@babylonjs/core';
 import '@babylonjs/core/Materials/standardMaterial';
 import '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
@@ -32,10 +33,10 @@ export class BabylonRenderer implements IRenderer {
   private directionalLight!: DirectionalLight;
   private shadowGenerator!: CascadedShadowGenerator;
   
-  // Voxel rendering with instanced meshes (replacing ThinInstances for now)
+  // Voxel rendering via ThinInstances
   private voxelBaseMesh!: Mesh;
   private voxelMaterial!: StandardMaterial;
-  private voxelInstances: Map<number, Mesh[]> = new Map();
+  private thinInstanceBases: Map<number, Mesh> = new Map();
   
   // Post-processing
   private bloomEffect?: PostProcess;
@@ -254,93 +255,73 @@ export class BabylonRenderer implements IRenderer {
     }
   }
 
-  // Method to create voxel instances efficiently
+  // ThinInstances for high-performance voxels
   createVoxelInstances(voxelData: { position: Vector3; voxelType: number; color: Color3 }[]): void {
-    console.log(`Creating ${voxelData.length} voxel instances...`);
-    
-    // Clear existing instances
+    console.log(`Creating ${voxelData.length} thin instances...`);
+
+    // Clear previous
     this.clearVoxelInstances();
-    
-    // Process all voxel data with higher limit for larger worlds
-    const limitedData = voxelData.slice(0, 10000); // Much higher limit for water and landmasses
-    
-    const voxelMeshes: Mesh[] = [];
-    
-    limitedData.forEach((voxel, index) => {
-      try {
-        // Create individual voxel mesh
-        const voxelMesh = this.voxelBaseMesh.clone(`voxel_${index}`);
-        voxelMesh.position = voxel.position;
-        
-        // Apply material with color and special properties for water
-        const material = this.voxelMaterial.clone(`voxelMaterial_${index}`);
-        material.diffuseColor = voxel.color;
-        
-        // Special properties for different voxel types
-        if (voxel.voxelType === 5 || voxel.voxelType === 6) {
-          // Water blocks - shiny and reflective
-          material.specularColor = new Color3(0.8, 0.8, 1.0);
-          material.specularPower = 64;
-          material.alpha = 0.9;
-        } else if (voxel.voxelType === 4) {
-          // Wood blocks - slightly shiny
-          material.specularColor = new Color3(0.3, 0.2, 0.1);
-          material.specularPower = 16;
-        } else if (voxel.voxelType === 1) {
-          // Stone blocks - matte finish
-          material.specularColor = new Color3(0.2, 0.2, 0.2);
-          material.specularPower = 8;
-        } else {
-          // Default material properties
-          material.specularColor = new Color3(0.1, 0.1, 0.1);
-          material.specularPower = 4;
-        }
-        
-        voxelMesh.material = material;
-        
-        // Enable rendering
-        voxelMesh.setEnabled(true);
-        voxelMesh.receiveShadows = true;
-        
-        voxelMeshes.push(voxelMesh);
-        
-        // Add to shadow caster with throttling
-        if (index < 20) { // Only first 20 cast shadows to avoid performance issues
-          this.shadowGenerator.addShadowCaster(voxelMesh);
-        }
-      } catch (error) {
-        console.error(`Failed to create voxel ${index}:`, error);
+
+    // Group by voxel type
+    const groups = new Map<number, { positions: Vector3[]; colors: Color3[] }>();
+    for (const v of voxelData) {
+      if (!groups.has(v.voxelType)) groups.set(v.voxelType, { positions: [], colors: [] });
+      const g = groups.get(v.voxelType)!;
+      g.positions.push(v.position);
+      g.colors.push(v.color);
+    }
+
+    // For each type, clone base and set buffers
+    groups.forEach((group, type) => {
+      const base = this.voxelBaseMesh.clone(`base_type_${type}`);
+      base.setEnabled(true);
+
+      const mat = this.voxelMaterial.clone(`mat_type_${type}`);
+      if (type === 5 || type === 6) {
+        mat.specularColor = new Color3(0.6, 0.7, 0.9);
+        mat.alpha = 0.95;
+      } else if (type === 1) {
+        mat.specularColor = new Color3(0.2, 0.2, 0.2);
       }
+      (mat as any).useVertexColor = true;
+      base.material = mat;
+
+      // Matrix buffer
+      const count = group.positions.length;
+      const m = new Matrix();
+      const matrixBuffer = new Float32Array(16 * count);
+      for (let i = 0; i < count; i++) {
+        const p = group.positions[i];
+        Matrix.TranslationToRef(p.x, p.y, p.z, m);
+        m.copyToArray(matrixBuffer, i * 16);
+      }
+      base.thinInstanceSetBuffer("matrix", matrixBuffer, 16);
+
+      // Color buffer
+      const colorBuffer = new Float32Array(4 * count);
+      for (let i = 0; i < count; i++) {
+        const c = group.colors[i];
+        colorBuffer[i * 4 + 0] = c.r;
+        colorBuffer[i * 4 + 1] = c.g;
+        colorBuffer[i * 4 + 2] = c.b;
+        colorBuffer[i * 4 + 3] = 1.0;
+      }
+      base.thinInstanceSetBuffer("color", colorBuffer, 4);
+
+      base.receiveShadows = true;
+      this.thinInstanceBases.set(type, base);
     });
-    
-    this.voxelInstances.set(0, voxelMeshes);
-    
-    console.log(`Successfully created ${voxelMeshes.length} voxel instances`);
+
+    console.log(`Thin instance groups: ${this.thinInstanceBases.size}`);
   }
 
   // Clean up instances for specific voxel types
-  clearVoxelInstances(voxelTypes?: number[]): void {
-    if (voxelTypes) {
-      voxelTypes.forEach(type => {
-        const meshes = this.voxelInstances.get(type);
-        if (meshes) {
-          meshes.forEach(mesh => {
-            mesh.material?.dispose();
-            mesh.dispose();
-          });
-          this.voxelInstances.delete(type);
-        }
-      });
-    } else {
-      // Clear all instances
-      this.voxelInstances.forEach(meshes => {
-        meshes.forEach(mesh => {
-          mesh.material?.dispose();
-          mesh.dispose();
-        });
-      });
-      this.voxelInstances.clear();
-    }
+  clearVoxelInstances(): void {
+    this.thinInstanceBases.forEach(base => {
+      base.material?.dispose();
+      base.dispose();
+    });
+    this.thinInstanceBases.clear();
   }
 
   private handleResize(): void {
