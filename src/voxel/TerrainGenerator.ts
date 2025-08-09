@@ -5,9 +5,9 @@ export class TerrainGenerator {
   private seaLevel: number = 8; // water plane height
 
   // Tunable parameters for islands, channels, and rivers
-  private islandRadius: number = 900; // larger islands (~1800 diameter)
-  private islandWavesAmp: number = 0.6; // more coastline variation
-  private islandWavesFreq: number = 0.0035; // lower frequency for broader bays/inlets
+  private islandRadius: number = 1200; // larger islands (~2400 diameter) and bigger water buffer to next land
+  private islandWavesAmp: number = 0.35; // reduce small noisy peninsulas to keep islands more separated
+  private islandWavesFreq: number = 0.003; // broad features, fewer nearby outcrops
   private baseScale: number = 0.018; // base terrain scale
   private detailScale: number = 0.06; // detail terrain scale
   private baseAmp: number = 16.0; // base terrain amplitude
@@ -33,8 +33,8 @@ export class TerrainGenerator {
     if (worldY < surfaceY - 1) return 2; // dirt
 
     // Shoreline and river banks -> sand preference
-    const nearSea = Math.abs(worldY - this.seaLevel) <= 0 && surfaceY === this.seaLevel; // exact shoreline
-    const nearShoreBand = worldY === this.seaLevel + 1 && surfaceY <= this.seaLevel + 2;
+    const nearSea = (worldY === this.seaLevel) && surfaceY >= this.seaLevel; // exact shoreline is sand
+    const nearShoreBand = (worldY === this.seaLevel + 1 || worldY === this.seaLevel + 2) && surfaceY >= worldY; // widen beach to +2
     const nearRiverBank = result.isRiver && Math.abs(worldY - surfaceY) <= this.riverBankSandWidth;
 
     if (nearSea || nearShoreBand || nearRiverBank) {
@@ -53,7 +53,9 @@ export class TerrainGenerator {
     const r = Math.sqrt(x * x + z * z);
     const radial = Math.max(0, 1 - Math.pow(r / this.islandRadius, 2));
     const waves = (Math.sin(x * this.islandWavesFreq) + Math.sin(z * this.islandWavesFreq) + 2) / 4; // 0..1
-    const islandMask = Math.min(1, radial + this.islandWavesAmp * waves);
+    let islandMask = Math.min(1, radial + this.islandWavesAmp * waves);
+    // Sharpen island interior and suppress tiny specks
+    islandMask = Math.pow(islandMask, 1.15);
 
     // Base terrain
     const base = this.noise.fractalNoise2D(x * this.baseScale, z * this.baseScale, 4, 0.5, 1.0); // 0..1
