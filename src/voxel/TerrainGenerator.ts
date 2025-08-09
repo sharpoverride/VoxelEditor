@@ -28,18 +28,18 @@ export class TerrainGenerator {
     const result = this.sampleHeightAndTags(worldX, worldZ);
     const surfaceY = Math.floor(result.height);
 
+    // Guaranteed beach ring: any land between sea level and +2 becomes sand
+    if (worldY >= this.seaLevel && worldY <= this.seaLevel + 2 && worldY <= surfaceY) {
+      return 7; // sand beach/shelf
+    }
+
     // Below surface: stone/dirt layers
     if (worldY < surfaceY - 3) return 1; // stone
     if (worldY < surfaceY - 1) return 2; // dirt
 
     // Surface material assignment
     if (worldY === surfaceY) {
-      // Guarantee beaches: if surface is at or within 2 blocks above sea level, use sand
-      if (surfaceY <= this.seaLevel + 2) {
-        return 7; // sand
-      }
-      // Otherwise grass for typical inland
-      return 3; // grass
+      return 3; // grass for surfaces above the beach band
     }
 
     // Air elsewhere (water handled by plane in renderer)
