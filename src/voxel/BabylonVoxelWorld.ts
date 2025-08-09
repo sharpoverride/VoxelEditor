@@ -2,7 +2,7 @@ import { Vector3, Color3 } from '@babylonjs/core';
 import * as CANNON from 'cannon-es';
 import { IWorldManager, Voxel, VoxelChunk, BoundingBox, WorldMetadata } from '../core/interfaces/IWorldManager';
 import { PhysicsWorld } from '../physics/PhysicsWorld';
-import { PlaygroundGenerator } from './TerrainGenerator';
+import { TerrainGenerator } from './TerrainGenerator';
 import { BabylonRenderer } from '../rendering/BabylonRenderer';
 
 export interface VoxelType {
@@ -42,8 +42,8 @@ export class BabylonVoxelWorld implements IWorldManager {
   // Voxel types
   private voxelTypes: Map<number, VoxelType> = new Map();
   
-  // Playground generation
-  private playgroundGenerator: PlaygroundGenerator;
+  // Terrain generation
+  private terrain: TerrainGenerator;
   
   // Performance optimization
   private lastUpdatePosition: Vector3 | null = null;
@@ -52,7 +52,7 @@ export class BabylonVoxelWorld implements IWorldManager {
   constructor(physics: PhysicsWorld) {
     this.physics = physics;
     this.initializeVoxelTypes();
-    this.playgroundGenerator = new PlaygroundGenerator(42); // Fixed seed for consistent playground
+    this.terrain = new TerrainGenerator(1337666); // Fixed seed for consistent terrain
   }
 
   private initializeVoxelTypes(): void {
@@ -338,7 +338,7 @@ export class BabylonVoxelWorld implements IWorldManager {
       return;
     }
     
-    // Playground generation
+    // Island terrain generation
     for (let x = 0; x < this.chunkSize; x++) {
       for (let z = 0; z < this.chunkSize; z++) {
         for (let y = 0; y < this.chunkSize; y++) {
@@ -348,8 +348,8 @@ export class BabylonVoxelWorld implements IWorldManager {
           
           const voxelIndex = this.getVoxelIndex(x, y, z);
           
-          // Get voxel type from playground generator
-          const voxelType = this.playgroundGenerator.getVoxelTypeAt(worldX, worldY, worldZ);
+          // Get voxel type from terrain generator
+          const voxelType = this.terrain.getVoxelTypeAt(worldX, worldY, worldZ);
           
           chunk.voxels[voxelIndex] = voxelType;
         }
@@ -371,15 +371,22 @@ export class BabylonVoxelWorld implements IWorldManager {
     // Clear previous instance data
     chunk.voxelInstanceData = [];
     
-    // Generate instance data for ALL voxels (no more sampling/limiting)
+    // Surface-only instances: only add voxels with air above (to reduce counts)
+    const isAirAbove = (lx: number, ly: number, lz: number): boolean => {
+      const ny = ly + 1;
+      if (ny >= this.chunkSize) return true; // top of chunk treated as exposed
+      const idx = this.getVoxelIndex(lx, ny, lz);
+      return chunk.voxels[idx] === 0;
+    };
+
     for (let x = 0; x < this.chunkSize; x++) {
       for (let z = 0; z < this.chunkSize; z++) {
         for (let y = 0; y < this.chunkSize; y++) {
           const voxelIndex = this.getVoxelIndex(x, y, z);
           const voxelType = chunk.voxels[voxelIndex];
-          
-          if (voxelType === 0) continue; // Skip air only
-          
+          if (voxelType === 0) continue;
+          if (!isAirAbove(x, y, z)) continue;
+
           const voxelInfo = this.voxelTypes.get(voxelType);
           if (!voxelInfo) continue;
           
@@ -387,23 +394,16 @@ export class BabylonVoxelWorld implements IWorldManager {
           const worldY = chunk.y * this.chunkSize + y;
           const worldZ = chunk.z * this.chunkSize + z;
           
-          // Create color from voxel type with slight variation for visual interest
           const baseColor = new Color3().fromHexString('#' + voxelInfo.color.toString(16).padStart(6, '0'));
-          
-          // Add slight color variation for more natural look
-          const variation = 0.1;
+          const variation = 0.08;
           const r = Math.max(0, Math.min(1, baseColor.r + (Math.random() - 0.5) * variation));
           const g = Math.max(0, Math.min(1, baseColor.g + (Math.random() - 0.5) * variation));
           const b = Math.max(0, Math.min(1, baseColor.b + (Math.random() - 0.5) * variation));
           const finalColor = new Color3(r, g, b);
           
           chunk.voxelInstanceData.push({
-            position: new Vector3(
-              worldX * this.voxelSize,
-              worldY * this.voxelSize,
-              worldZ * this.voxelSize
-            ),
-            voxelType: voxelType,
+            position: new Vector3(worldX, worldY, worldZ),
+            voxelType,
             color: finalColor
           });
         }

@@ -123,11 +123,11 @@ export class BabylonRenderer implements IRenderer {
   private initializeScene(): void {
     this.scene = new Scene(this.engine);
     
-    // Bright sky background for playground atmosphere
-    this.scene.clearColor = new Color4(0.6, 0.85, 1.0, 1.0); // Bright blue sky
-    
-    // Enable physics if needed
-    // this.scene.enablePhysics(new Vector3(0, -9.81, 0), physicsPlugin);
+    // Soft sky and light fog for depth
+    this.scene.clearColor = new Color4(0.52, 0.75, 0.95, 1.0);
+    (this.scene as any).fogMode = (Scene as any).FOGMODE_EXP2 ?? undefined;
+    (this.scene as any).fogDensity = 0.0006;
+    (this.scene as any).fogColor = new Color3(0.52, 0.75, 0.95) as any;
     
     // Performance optimizations
     this.scene.skipPointerMovePicking = true;
@@ -136,14 +136,14 @@ export class BabylonRenderer implements IRenderer {
   private initializeCamera(): void {
     this.camera = new UniversalCamera(
       'camera',
-      new Vector3(5, 15, 5),  // Start above ground level (ground level is 8)
+      new Vector3(0, 18, -35),  // Start back and above waterline
       this.scene
     );
     
-    this.camera.setTarget(new Vector3(20, 8, 20));  // Look towards playground structures
+    this.camera.setTarget(new Vector3(0, 8, 0));  // Look towards center
     this.camera.fov = 75 * Math.PI / 180; // Convert degrees to radians
     this.camera.minZ = 0.1;
-    this.camera.maxZ = 2000; // Increased for larger view distance
+    this.camera.maxZ = 20000; // Longer view distance
     
     // Lock pointer on canvas click
     this.canvas.addEventListener('click', () => {
@@ -199,25 +199,27 @@ export class BabylonRenderer implements IRenderer {
   }
 
   private initializeVoxelSystem(): void {
-    // Create base cube geometry for voxel instances
-    this.voxelBaseMesh = MeshBuilder.CreateBox('voxelBase', {
-      size: 1.0,
-      updatable: false
-    }, this.scene);
-    
-    // Create simple voxel material
+    // Voxel template
+    this.voxelBaseMesh = MeshBuilder.CreateBox('voxelBase', { size: 1.0, updatable: false }, this.scene);
     this.voxelMaterial = new StandardMaterial('voxelMaterial', this.scene);
     this.voxelMaterial.diffuseColor = new Color3(0.8, 0.8, 0.8);
     this.voxelMaterial.specularColor = new Color3(0.1, 0.1, 0.1);
-    
-    // Enable shadow casting and receiving
+
     this.voxelBaseMesh.receiveShadows = true;
     this.shadowGenerator.addShadowCaster(this.voxelBaseMesh);
-    
-    // Hide the base mesh (we'll only render instances)
     this.voxelBaseMesh.setEnabled(false);
-    
-    console.log('Voxel system initialized');
+
+    // Create a large water plane at sea level
+    const water = MeshBuilder.CreateGround('water', { width: 4096, height: 4096, subdivisions: 1 }, this.scene);
+    water.position.y = 8; // sea level
+    const waterMat = new StandardMaterial('waterMat', this.scene);
+    waterMat.diffuseColor = new Color3(0.06, 0.28, 0.55);
+    waterMat.specularColor = new Color3(0.7, 0.8, 1.0);
+    waterMat.alpha = 0.85;
+    water.material = waterMat;
+    water.receiveShadows = false;
+
+    console.log('Voxel system and water initialized');
   }
 
   private initializePostProcessing(): void {
