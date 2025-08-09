@@ -98,6 +98,10 @@ async function initializeEngine() {
     
     // Set initial mode
     window.engineUI?.updateMode(engine.getMode());
+
+    // Start the engine automatically so chunk loading/rendering begins
+    // This mirrors the previous working setup and ensures terrain generation runs
+    engine.start();
     
     // Handle window resize
     window.addEventListener('resize', () => {
@@ -156,24 +160,12 @@ function updateUIButtons() {
 
 // Set up keyboard shortcuts
 function setupKeyboardShortcuts() {
-  // Listen for Ctrl+C or Escape to stop engine
+  // Listen for Escape to exit pointer lock only
   document.addEventListener('keydown', (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
-      event.preventDefault();
-      if (engineInstance && engineInstance.isRunning()) {
-        console.log('Stopping engine via keyboard shortcut (Ctrl+C)');
-        engineInstance.stop();
-      }
-    }
-    
     if (event.key === 'Escape') {
       event.preventDefault();
       // Exit pointer lock
       document.exitPointerLock();
-      if (engineInstance && engineInstance.isRunning()) {
-        console.log('Stopping engine via Escape key');
-        engineInstance.stop();
-      }
     }
   });
 

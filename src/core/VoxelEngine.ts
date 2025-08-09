@@ -70,7 +70,7 @@ export class VoxelEngine implements IVoxelEngine {
     const { BabylonRenderer } = await import('../rendering/BabylonRenderer');
     console.log('⚡ BabylonRenderer class imported, creating instance...');
     this.renderer = new BabylonRenderer(options.canvas);
-    console.log('✨ Babylon.js Renderer initialized with instanced meshes');
+    console.log('✨ Babylon.js Renderer initialized with voxel instances');
     this.eventSystem.emit(EngineEvents.RENDERER_INITIALIZED);
   }
 
@@ -189,7 +189,8 @@ export class VoxelEngine implements IVoxelEngine {
     
     if (!this.paused) {
       this.update(deltaTime);
-      this.render();
+      // Babylon handles rendering in its own loop; avoid double-render to prevent tearing
+      // this.render();
     }
     
     this.eventSystem.emit(EngineEvents.FRAME_END, { deltaTime, fps: this.currentFPS });
