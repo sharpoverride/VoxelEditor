@@ -117,7 +117,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     this.voxelTypes.set(7, {
       id: 7,
       name: 'sand',
-      color: 0xFFC107, // Golden sand
+      color: 0xC2B280, // Light brown sand
       solid: true,
       transparent: false
     });
