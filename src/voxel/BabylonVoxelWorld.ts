@@ -535,8 +535,9 @@ export class BabylonVoxelWorld implements IWorldManager {
       chunk.voxels[voxelIndex] = voxelType;
       chunk.dirty = true;
       
-      // Regenerate instance data
+      // Regenerate instance data and refresh renderer immediately
       this.generateChunkInstanceData(chunk);
+      this.updateRendererInstances();
     }
   }
 
