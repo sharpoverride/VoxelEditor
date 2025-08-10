@@ -37,7 +37,7 @@ export class VoxelWorld implements IWorldManager {
   // World configuration
   private readonly chunkSize = 16;
   private readonly worldHeight = 256;
-  private readonly voxelSize = 1;
+  private readonly voxelSize = 0.5; // Smaller voxels
   
   // Voxel types
   private voxelTypes: Map<number, VoxelType> = new Map();
@@ -116,7 +116,7 @@ export class VoxelWorld implements IWorldManager {
     this.voxelTypes.set(7, {
       id: 7,
       name: 'sand',
-      color: 0xfbbf24,
+      color: 0xC2B280,
       solid: true,
       transparent: false
     });

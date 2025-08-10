@@ -28,6 +28,27 @@ export class TerrainGenerator {
     const result = this.sampleHeightAndTags(worldX, worldZ);
     const surfaceY = Math.floor(result.height);
 
+    // Island horizontal growth at level 1 above sea level:
+    // If this position would be water at this Y, probabilistically extend nearby land
+    if (worldY === this.seaLevel + 1) {
+      if (surfaceY < worldY) {
+        // Compute a per-location expansion radius in [1..6]
+        const n = this.noise.fractalNoise2D(worldX * 0.07, worldZ * 0.07, 2, 0.5, 1.0); // 0..1
+        const radius = 1 + Math.floor(Math.max(0, Math.min(0.999, n)) * 6);
+        // Check neighborhood for existing land at or above sea level
+        for (let dx = -radius; dx <= radius; dx++) {
+          for (let dz = -radius; dz <= radius; dz++) {
+            if (dx === 0 && dz === 0) continue;
+            const neighbor = this.sampleHeightAndTags(worldX + dx, worldZ + dz);
+            const neighborSurface = Math.floor(neighbor.height);
+            if (neighborSurface >= this.seaLevel) {
+              return 7; // sand to create extended beach at level +1
+            }
+          }
+        }
+      }
+    }
+
     // Guaranteed beach ring: any land between sea level and +3 becomes sand
     if (worldY >= this.seaLevel && worldY <= this.seaLevel + 3 && worldY <= surfaceY) {
       return 7; // sand beach/shelf
@@ -37,15 +58,22 @@ export class TerrainGenerator {
     if (worldY < surfaceY - 3) return 1; // stone
     if (worldY < surfaceY - 1) return 2; // dirt (subsurface)
 
-    // Surface material assignment
+    // Surface material assignment (explicit bands for clear beaches and green above)
     if (worldY === surfaceY) {
-      // Use topsoil/dirt-like (id 3) for lower elevations above beach,
-      // and real green grass (id 10) for higher elevations
-      if (surfaceY <= this.seaLevel + 4) {
-        return 3; // topsoil (brown)
-      } else {
-        return 10; // green grass
+      // Force visible beaches at/near sea level
+      if (surfaceY <= this.seaLevel + 2) {
+        return 7; // sand on visible shoreline
       }
+      // Green band above beaches for lush coastline
+      if (surfaceY <= this.seaLevel + 5) {
+        return 10; // green grass just above shore
+      }
+      // Higher elevations
+      if (surfaceY >= this.seaLevel + 15) {
+        return 1; // stone peaks
+      }
+      // Mid elevations default to topsoil/grass mix (use grass for better look)
+      return 10;
     }
 
     // Air elsewhere (water handled by plane in renderer)
@@ -80,5 +108,11 @@ export class TerrainGenerator {
 
   getGroundLevel(): number {
     return this.seaLevel;
+  }
+
+  // Public helper to query surface Y at a world X,Z
+  getSurfaceY(x: number, z: number): number {
+    const result = this.sampleHeightAndTags(x, z);
+    return Math.floor(result.height);
   }
 }

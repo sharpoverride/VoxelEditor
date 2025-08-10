@@ -37,6 +37,9 @@ export class BabylonRenderer implements IRenderer {
   private voxelBaseMesh!: Mesh;
   private voxelMaterial!: StandardMaterial;
   private thinInstanceBases: Map<number, Mesh> = new Map();
+  private voxelSize: number = 1.0;
+  private waterMesh: Mesh | null = null;
+  private waterLevelY: number = 8;
   
   // Post-processing
   private bloomEffect?: PostProcess;
@@ -212,13 +215,15 @@ export class BabylonRenderer implements IRenderer {
 
     // Create a large water plane at sea level
     const water = MeshBuilder.CreateGround('water', { width: 4096, height: 4096, subdivisions: 1 }, this.scene);
-    water.position.y = 8; // sea level
+    water.position.y = this.waterLevelY; // align to current water level
     const waterMat = new StandardMaterial('waterMat', this.scene);
+    // Keep water as ocean blue
     waterMat.diffuseColor = new Color3(0.06, 0.28, 0.55);
     waterMat.specularColor = new Color3(0.7, 0.8, 1.0);
     waterMat.alpha = 0.85;
     water.material = waterMat;
     water.receiveShadows = false;
+    this.waterMesh = water;
 
     console.log('Voxel system and water initialized');
   }
@@ -275,6 +280,8 @@ export class BabylonRenderer implements IRenderer {
     groups.forEach((group, type) => {
       const base = this.voxelBaseMesh.clone(`base_type_${type}`);
       base.setEnabled(true);
+      // Scale each base voxel to match configured voxel size
+      base.scaling.set(this.voxelSize, this.voxelSize, this.voxelSize);
 
       const mat = this.voxelMaterial.clone(`mat_type_${type}`);
       if (type === 5 || type === 6) {
@@ -382,6 +389,23 @@ export class BabylonRenderer implements IRenderer {
 
   getRenderer(): any {
     return this.engine;
+  }
+
+  // Configuration hooks
+  setVoxelSize(size: number): void {
+    this.voxelSize = Math.max(0.01, size);
+    // Update existing instance base meshes scaling
+    this.thinInstanceBases.forEach(base => {
+      base.scaling.set(this.voxelSize, this.voxelSize, this.voxelSize);
+    });
+    // Water level remains separate; caller should update via setWaterLevelY
+  }
+
+  setWaterLevelY(y: number): void {
+    this.waterLevelY = y;
+    if (this.waterMesh) {
+      this.waterMesh.position.y = y;
+    }
   }
 
   getDeltaTime(): number {

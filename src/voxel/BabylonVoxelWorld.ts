@@ -37,7 +37,7 @@ export class BabylonVoxelWorld implements IWorldManager {
   // World configuration
   private readonly chunkSize = 16;
   private readonly worldHeight = 256;
-  private readonly voxelSize = 1;
+  private readonly voxelSize = 0.5; // Smaller voxels for finer appearance
   
   // Voxel types
   private voxelTypes: Map<number, VoxelType> = new Map();
@@ -400,16 +400,27 @@ export class BabylonVoxelWorld implements IWorldManager {
           const voxelInfo = this.voxelTypes.get(voxelType);
           if (!voxelInfo) continue;
           
-          const worldX = chunk.x * this.chunkSize + x;
-          const worldY = chunk.y * this.chunkSize + y;
-          const worldZ = chunk.z * this.chunkSize + z;
+          const worldX = (chunk.x * this.chunkSize + x) * this.voxelSize;
+          const worldY = (chunk.y * this.chunkSize + y) * this.voxelSize;
+          const worldZ = (chunk.z * this.chunkSize + z) * this.voxelSize;
           
-          const baseColor = new Color3().fromHexString('#' + voxelInfo.color.toString(16).padStart(6, '0'));
-          const variation = 0.08;
-          const r = Math.max(0, Math.min(1, baseColor.r + (Math.random() - 0.5) * variation));
-          const g = Math.max(0, Math.min(1, baseColor.g + (Math.random() - 0.5) * variation));
-          const b = Math.max(0, Math.min(1, baseColor.b + (Math.random() - 0.5) * variation));
-          const finalColor = new Color3(r, g, b);
+          // Default to uniform sandy for all voxels
+          const sandy = new Color3().fromHexString('#' + (0xC2B280).toString(16));
+          let finalColor = sandy;
+
+          // Determine logical world coordinates (unscaled)
+          const logicalY = chunk.y * this.chunkSize + y;
+          const seaLevel = this.terrain.getGroundLevel();
+
+          // Make grass (green) voxels at level 5 and higher (>= seaLevel + 5) use their green with a subtle tint
+          if (voxelType === 10 && logicalY >= seaLevel + 5) {
+            const grassBase = new Color3().fromHexString('#' + (0x4CAF50).toString(16));
+            const variation = 0.03;
+            const r = Math.max(0, Math.min(1, grassBase.r + (Math.random() - 0.5) * variation));
+            const g = Math.max(0, Math.min(1, grassBase.g + (Math.random() - 0.5) * variation));
+            const b = Math.max(0, Math.min(1, grassBase.b + (Math.random() - 0.5) * variation));
+            finalColor = new Color3(r, g, b);
+          }
           
           chunk.voxelInstanceData.push({
             position: new Vector3(worldX, worldY, worldZ),
@@ -586,6 +597,11 @@ export class BabylonVoxelWorld implements IWorldManager {
   // Set the renderer reference for ThinInstance updates
   setRenderer(renderer: BabylonRenderer): void {
     this.renderer = renderer;
+
+    // Inform renderer about current voxel size and water level alignment
+    this.renderer.setVoxelSize(this.voxelSize);
+    // Lower water slightly (1 world unit) to expose beaches with smaller voxels
+    this.renderer.setWaterLevelY(this.terrain.getGroundLevel() * this.voxelSize - 1.0);
     
     // Update renderer with existing chunk data
     this.updateRendererInstances();
