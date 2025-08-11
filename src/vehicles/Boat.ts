@@ -22,6 +22,10 @@ export class BoatController {
   private debugEl: HTMLDivElement | null = null;
   private lastCollides: boolean = false;
 
+  // Collision debug rendering
+  private debugCollisionEnabled: boolean = false;
+  private collisionMarkers: Mesh[] = [];
+
   // Boat state
   private position: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 };
   private heading: number = 0; // radians, 0 = +Z
@@ -105,6 +109,11 @@ export class BoatController {
   }
 
   update(dt: number, input: any) {
+    // Toggle collision debug with 'K'
+    if (input && input.isKeyJustPressed && input.isKeyJustPressed('KeyK')) {
+      this.debugCollisionEnabled = !this.debugCollisionEnabled;
+    }
+
     // Controls: W forward, S backward
     let targetAcc = 0;
     if (input.isMovingForward && input.isMovingForward()) targetAcc += this.accel;
@@ -146,6 +155,9 @@ export class BoatController {
     // Update debug overlay
     this.updateDebugOverlay();
 
+    // Update collision debug visuals (uses what the collision system would see)
+    this.updateCollisionDebugVisuals();
+
     this.syncVisual();
   }
 
@@ -179,7 +191,69 @@ export class BoatController {
     const knots = speed; // units are arbitrary world units/sec; keep raw for now
     const collide = this.lastCollides;
     const deg = (this.heading * 180 / Math.PI + 360) % 360;
-    this.debugEl.textContent = `Boat: speed=${knots.toFixed(1)}, collide=${collide}, heading=${deg.toFixed(0)}°`;
+    const dbg = this.debugCollisionEnabled ? 'ON(K)' : 'off(K)';
+    this.debugEl.textContent = `Boat: speed=${knots.toFixed(1)}, collide=${collide}, heading=${deg.toFixed(0)}°, colDbg=${dbg}`;
+  }
+
+  private updateCollisionDebugVisuals() {
+    if (!this.debugCollisionEnabled) {
+      // Hide markers if any
+      for (const m of this.collisionMarkers) m.setEnabled(false);
+      return;
+    }
+
+    const scene = this.renderer.getScene();
+    const y = this.renderer.getWaterLevelY() + this.buoyancyOffset - 0.4; // sampling height used in collision
+
+    // Sample grid (same as isIslandCollisionAt, aligned to world axes)
+    const halfW = 1.25;
+    const halfD = 3.0;
+    const samples = 6;
+
+    type Marker = { x: number; y: number; z: number; color: Color3 };
+    const markers: Marker[] = [];
+
+    const scale = this.world.getVoxelWorldScale();
+    const allowed = this.collisionPenetrationAllowanceVoxels * scale;
+
+    for (let sx = -samples; sx <= samples; sx++) {
+      for (let sz = -samples; sz <= samples; sz++) {
+        const px = this.position.x + (sx / samples) * halfW * 2;
+        const pz = this.position.z + (sz / samples) * halfD * 2;
+        const solid = this.world.isSolidAtWorld(px, y, pz);
+        if (!solid) continue;
+        // Compute forward penetration depth similar to isIslandCollisionAt
+        const dx = px - this.position.x;
+        const dz = pz - this.position.z;
+        const localFwd = { x: Math.sin(this.heading), z: Math.cos(this.heading) };
+        const forwardDepth = dx * localFwd.x + dz * localFwd.z;
+        const color = forwardDepth > allowed ? new Color3(1, 0.2, 0.2) : new Color3(1, 0.9, 0.2);
+        markers.push({ x: px, y, z: pz, color });
+      }
+    }
+
+    // Ensure marker pool size
+    const needed = markers.length;
+    while (this.collisionMarkers.length < needed) {
+      const s = MeshBuilder.CreateSphere('col_marker', { diameter: 0.15 }, scene);
+      const mat = new StandardMaterial('col_marker_mat', scene);
+      s.material = mat;
+      s.isPickable = false;
+      this.collisionMarkers.push(s);
+    }
+
+    // Update markers
+    for (let i = 0; i < this.collisionMarkers.length; i++) {
+      const m = this.collisionMarkers[i];
+      if (i < needed) {
+        const info = markers[i];
+        m.setEnabled(true);
+        m.position.set(info.x, info.y, info.z);
+        ((m.material as StandardMaterial).diffuseColor) = info.color;
+      } else {
+        m.setEnabled(false);
+      }
+    }
   }
 
   getPosition() {
