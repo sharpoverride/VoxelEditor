@@ -218,8 +218,15 @@ export class BoatController {
 
     for (let sx = -samples; sx <= samples; sx++) {
       for (let sz = -samples; sz <= samples; sz++) {
-        const px = this.position.x + (sx / samples) * halfW * 2;
-        const pz = this.position.z + (sz / samples) * halfD * 2;
+        // Local (boat space) offsets across width (x) and depth (z)
+        const lx = (sx / samples) * halfW * 2;
+        const lz = (sz / samples) * halfD * 2;
+        // Rotate local offsets by heading into world space
+        const cosH = Math.cos(this.heading);
+        const sinH = Math.sin(this.heading);
+        const px = this.position.x + (lx * cosH + lz * sinH);
+        const pz = this.position.z + (-lx * sinH + lz * cosH);
+
         const solid = this.world.isSolidAtWorld(px, y, pz);
         if (!solid) continue;
         // Compute forward penetration depth similar to isIslandCollisionAt
