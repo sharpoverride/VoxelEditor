@@ -381,6 +381,10 @@ export class BabylonVoxelWorld implements IWorldManager {
     // Clear previous instance data
     chunk.voxelInstanceData = [];
     
+    // Debug counts to verify tinting behavior
+    let greenTintCount = 0;
+    let sandyCount = 0;
+    
     // Surface-only instances: only add voxels with air above (to reduce counts)
     const isAirAbove = (lx: number, ly: number, lz: number): boolean => {
       const ny = ly + 1;
@@ -415,11 +419,14 @@ export class BabylonVoxelWorld implements IWorldManager {
           // Make grass (green) voxels at level 5 and higher (>= seaLevel + 5) use their green with a subtle tint
           if (voxelType === 10 && logicalY >= seaLevel + 5) {
             const grassBase = new Color3().fromHexString('#' + (0x4CAF50).toString(16));
-            const variation = 0.03;
+            const variation = 0.06; // increase to make tint more visible
             const r = Math.max(0, Math.min(1, grassBase.r + (Math.random() - 0.5) * variation));
             const g = Math.max(0, Math.min(1, grassBase.g + (Math.random() - 0.5) * variation));
             const b = Math.max(0, Math.min(1, grassBase.b + (Math.random() - 0.5) * variation));
             finalColor = new Color3(r, g, b);
+            greenTintCount++;
+          } else {
+            sandyCount++;
           }
           
           chunk.voxelInstanceData.push({
@@ -432,7 +439,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     }
     
     chunk.dirty = false;
-    console.log(`Generated ${chunk.voxelInstanceData.length} voxel instances for chunk`);
+    console.log(`Generated ${chunk.voxelInstanceData.length} voxel instances for chunk (greenTint=${greenTintCount}, sandy=${sandyCount})`);
   }
 
   private hasVisibleFace(chunk: BabylonChunk, x: number, y: number, z: number): boolean {
@@ -633,5 +640,20 @@ export class BabylonVoxelWorld implements IWorldManager {
       totalVoxels,
       visibleVoxels
     };
+  }
+
+  // Helpers for gameplay systems
+  isSolidAtWorld(x: number, y: number, z: number): boolean {
+    // Convert from world units to voxel grid coordinates
+    const vx = Math.floor(x / this.voxelSize);
+    const vy = Math.floor(y / this.voxelSize);
+    const vz = Math.floor(z / this.voxelSize);
+    const type = this.terrain.getVoxelTypeAt(vx, vy, vz);
+    const info = this.voxelTypes.get(type);
+    return !!info && info.solid;
+  }
+
+  getVoxelWorldScale(): number {
+    return this.voxelSize;
   }
 }

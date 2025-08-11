@@ -416,6 +416,10 @@ export class BabylonRenderer implements IRenderer {
     return this.engine.getTimeStep() * this.frameCount;
   }
 
+  getWaterLevelY(): number {
+    return this.waterLevelY;
+  }
+
   getCurrentFPS(): number {
     return this.fps;
   }

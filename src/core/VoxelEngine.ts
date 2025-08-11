@@ -18,6 +18,11 @@ export class VoxelEngine implements IVoxelEngine {
   private initialized = false;
   private running = false;
   private paused = false;
+
+  // Boat/camera control
+  private boatController: any | null = null;
+  private followBoatCamera: boolean = false;
+  private lastCDown: boolean = false;
   
   private lastFrameTime = 0;
   private animationFrameId: number | null = null;
@@ -92,6 +97,9 @@ export class VoxelEngine implements IVoxelEngine {
 
     console.log('Babylon.js Voxel World initialized');
     this.eventSystem.emit(EngineEvents.WORLD_INITIALIZED);
+
+    // Initialize boat after world and renderer are ready
+    await this.initializeBoatIfNeeded();
   }
 
   private async initializeInput(options: EngineOptions): Promise<void> {
@@ -199,14 +207,39 @@ export class VoxelEngine implements IVoxelEngine {
   };
 
   update(deltaTime: number): void {
-    // Update input system first
+    // Process input without advancing the previous-state snapshot yet,
+    // so isKeyJustPressed works correctly this frame.
     if (this.input) {
-      this.input.update();
-      
-      // Update camera with input
-      if (this.renderer && 'updateCamera' in this.renderer) {
+      // Toggle boat camera on 'C' using edge detection (independent of input.update order)
+      const isCDown = (this.input as any).isKeyPressed ? (this.input as any).isKeyPressed('KeyC') : false;
+      if (isCDown && !this.lastCDown) {
+        this.followBoatCamera = !this.followBoatCamera;
+      }
+      this.lastCDown = !!isCDown;
+
+      // Update free-fly camera only when not following boat
+      if (this.renderer && 'updateCamera' in this.renderer && !this.followBoatCamera) {
         (this.renderer as any).updateCamera(this.input, deltaTime);
       }
+    }
+
+    // Update boat controller only when boat camera is active
+    if (this.boatController && this.input && this.renderer && this.followBoatCamera) {
+      this.boatController.update(deltaTime, this.input);
+
+      // Update third-person follow camera
+      const cam = this.renderer.getCamera();
+      const boatPos = this.boatController.getPosition();
+      const heading = this.boatController.getHeading();
+      // Camera offset behind and above the boat
+      const distance = 10;
+      const height = 4;
+      const offsetX = Math.sin(heading) * distance;
+      const offsetZ = Math.cos(heading) * distance;
+      cam.position.x = boatPos.x - offsetX;
+      cam.position.y = boatPos.y + height;
+      cam.position.z = boatPos.z - offsetZ;
+      this.renderer.setCameraTarget(boatPos.x, boatPos.y + 1.5, boatPos.z);
     }
     
     // Update physics
@@ -220,6 +253,11 @@ export class VoxelEngine implements IVoxelEngine {
       if (camera) {
         this.world.updateChunkLoading(camera.position);
       }
+    }
+
+    // Now advance input state snapshot for next frame
+    if (this.input) {
+      this.input.update();
     }
   }
 
@@ -346,6 +384,13 @@ export class VoxelEngine implements IVoxelEngine {
     this.initialized = false;
     
     console.log('Voxel Engine disposed');
+  }
+
+  private async initializeBoatIfNeeded(): Promise<void> {
+    if (!this.renderer || !this.world) return;
+    const { BoatController } = await import('../vehicles/Boat');
+    // Spawn near origin on water, avoiding islands handled by controller probe
+    this.boatController = new BoatController(this.renderer as any, this.world as any);
   }
 
   private setupErrorHandling(): void {
