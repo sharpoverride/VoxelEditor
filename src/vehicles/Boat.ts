@@ -98,8 +98,8 @@ export class BoatController {
           // Convert allowed depth from voxels to world units
           const allowed = penetrationVoxelsAllowed * this.world.getVoxelWorldScale();
 
-          if (forwardDepth > allowed) {
-            return true; // too deep into island
+          if (Math.abs(forwardDepth) > allowed) {
+            return true; // too deep into island (bow or stern)
           }
         }
       }
@@ -234,7 +234,7 @@ export class BoatController {
         const dz = pz - this.position.z;
         const localFwd = { x: Math.sin(this.heading), z: Math.cos(this.heading) };
         const forwardDepth = dx * localFwd.x + dz * localFwd.z;
-        const color = forwardDepth > allowed ? new Color3(1, 0.2, 0.2) : new Color3(1, 0.9, 0.2);
+        const color = Math.abs(forwardDepth) > allowed ? new Color3(1, 0.2, 0.2) : new Color3(1, 0.9, 0.2);
         markers.push({ x: px, y, z: pz, color });
       }
     }
