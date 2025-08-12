@@ -653,6 +653,18 @@ export class BabylonVoxelWorld implements IWorldManager {
     return !!info && info.solid;
   }
 
+  // Land-only solidity (excludes water types)
+  isLandAtWorld(x: number, y: number, z: number): boolean {
+    const vx = Math.floor(x / this.voxelSize);
+    const vy = Math.floor(y / this.voxelSize);
+    const vz = Math.floor(z / this.voxelSize);
+    const type = this.terrain.getVoxelTypeAt(vx, vy, vz);
+    // Exclude water-type voxels (5: deep_water, 6: water)
+    if (type === 5 || type === 6) return false;
+    const info = this.voxelTypes.get(type);
+    return !!info && info.solid;
+  }
+
   getVoxelWorldScale(): number {
     return this.voxelSize;
   }

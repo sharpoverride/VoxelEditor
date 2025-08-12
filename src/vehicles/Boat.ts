@@ -88,7 +88,8 @@ export class BoatController {
         const py = y - 0.4; // bottom of hull approx
 
         // If solid at this footprint sample, determine forward-depth penetration
-        if (this.world.isSolidAtWorld(px, py, pz)) {
+        const isLand = (this.world as any).isLandAtWorld ? (this.world as any).isLandAtWorld(px, py, pz) : this.world.isSolidAtWorld(px, py, pz);
+        if (isLand) {
           // Project point into boat local space to measure forward penetration
           const dx = px - x;
           const dz = pz - z;
@@ -227,8 +228,8 @@ export class BoatController {
         const px = this.position.x + (lx * cosH + lz * sinH);
         const pz = this.position.z + (-lx * sinH + lz * cosH);
 
-        const solid = this.world.isSolidAtWorld(px, y, pz);
-        if (!solid) continue;
+        const isLand = (this.world as any).isLandAtWorld ? (this.world as any).isLandAtWorld(px, y, pz) : this.world.isSolidAtWorld(px, y, pz);
+        if (!isLand) continue;
         // Compute forward penetration depth similar to isIslandCollisionAt
         const dx = px - this.position.x;
         const dz = pz - this.position.z;
