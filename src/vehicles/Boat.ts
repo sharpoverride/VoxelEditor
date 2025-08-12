@@ -84,8 +84,8 @@ export class BoatController {
       for (let sz = -samples; sz <= samples; sz++) {
         const px = x + (sx / samples) * halfW * 2;
         const pz = z + (sz / samples) * halfD * 2;
-        // Vertical sampling around waterline
-        const py = y - 0.4; // bottom of hull approx
+        // Sample at water surface to avoid seabed detection
+        const py = this.renderer.getWaterLevelY() + 0.05;
 
         // If solid at this footprint sample, determine forward-depth penetration
         const isLand = (this.world as any).isLandAtWorld ? (this.world as any).isLandAtWorld(px, py, pz) : this.world.isSolidAtWorld(px, py, pz);
@@ -204,7 +204,7 @@ export class BoatController {
     }
 
     const scene = this.renderer.getScene();
-    const y = this.renderer.getWaterLevelY() + this.buoyancyOffset - 0.4; // sampling height used in collision
+    const y = this.renderer.getWaterLevelY() + 0.05; // sample at water surface
 
     // Sample grid (same as isIslandCollisionAt, aligned to world axes)
     const halfW = 1.25;
