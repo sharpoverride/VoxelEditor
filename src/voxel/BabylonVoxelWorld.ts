@@ -29,7 +29,6 @@ export interface BabylonChunk {
 
 export class BabylonVoxelWorld implements IWorldManager {
   private chunks: Map<string, BabylonChunk> = new Map();
-  // private physics: any | null = null;
   private renderer: BabylonRenderer | null = null;
   
   // World configuration
@@ -369,8 +368,6 @@ export class BabylonVoxelWorld implements IWorldManager {
   private async generateChunkInstanceData(chunk: BabylonChunk): Promise<void> {
     if (!chunk.dirty) return;
     
-    console.log(`Generating instance data for chunk ${chunk.x}, ${chunk.y}, ${chunk.z}`);
-    
     // Clear previous instance data
     chunk.voxelInstanceData = [];
     
@@ -432,13 +429,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     }
     
     chunk.dirty = false;
-    console.log(`Generated ${chunk.voxelInstanceData.length} voxel instances for chunk (greenTint=${greenTintCount}, sandy=${sandyCount})`);
   }
-
-  // private hasVisibleFace(_chunk: BabylonChunk, _x: number, _y: number, _z: number): boolean {
-  //   // Stubbed: return true; full neighbor checks removed
-  //   return true;
-  // }
 
   private updateRendererInstances(): void {
     if (!this.renderer) return;

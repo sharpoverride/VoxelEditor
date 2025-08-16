@@ -57,49 +57,24 @@ export class BabylonRenderer implements IRenderer {
   private fps: number = 0;
   
   constructor(canvas: HTMLCanvasElement) {
-    console.log('🎯 BabylonRenderer constructor called with canvas:', canvas);
-    console.log('Canvas dimensions:', canvas.width, 'x', canvas.height);
-    
     this.canvas = canvas;
     
     try {
-      console.log('🔄 Step 1: Initializing Babylon.js renderer...');
       this.initializeEngine();
-      console.log('✅ Engine initialized');
-      
       this.initializeScene();
-      console.log('✅ Scene initialized');
-      
       this.initializeCamera();
-      console.log('✅ Camera initialized');
-      
       this.initializeLighting();
-      console.log('✅ Lighting initialized');
-      
       this.initializeVoxelSystem();
-      console.log('✅ Voxel system initialized');
-      
       this.initializePostProcessing();
-      console.log('✅ Post-processing initialized');
-      
-      // Test cube removed - rendering confirmed working
-      // console.log('🧊 Creating test cube...');
-      // this.createTestCube();
       
       this.handleResize();
       window.addEventListener('resize', this.handleResize.bind(this));
       
       // Start render loop
-      console.log('🎬 Starting render loop...');
       this.engine.runRenderLoop(() => {
         this.updatePerformanceStats();
         this.scene.render();
       });
-      
-      console.log('🎉 Babylon.js renderer initialized successfully!');
-      console.log('Scene has', this.scene.meshes.length, 'meshes');
-      console.log('Camera position:', this.camera.position);
-      console.log('Camera target:', this.camera.getTarget());
     } catch (error) {
       console.error('❌ Failed to initialize Babylon.js renderer:', error);
       throw error;
@@ -158,7 +133,6 @@ export class BabylonRenderer implements IRenderer {
     const direction = this.camera.getTarget().subtract(this.camera.position).normalize();
     this.yaw = Math.atan2(direction.x, direction.z);
     this.pitch = Math.asin(-direction.y);
-    console.log('📷 Camera positioned at:', this.camera.position, 'looking at:', this.camera.getTarget());
   }
 
   private initializeLighting(): void {
@@ -224,14 +198,10 @@ export class BabylonRenderer implements IRenderer {
     water.material = waterMat;
     water.receiveShadows = false;
     this.waterMesh = water;
-
-    console.log('Voxel system and water initialized');
   }
 
   private initializePostProcessing(): void {
-    // Skip complex post-processing for now to avoid shader compilation issues
-    // These can be added later once the basic ThinInstance rendering is working
-    console.log('Post-processing disabled for initial implementation');
+    // Post-processing will be enabled in a future update
   }
 
 
@@ -248,8 +218,6 @@ export class BabylonRenderer implements IRenderer {
 
   // ThinInstances for high-performance voxels
   createVoxelInstances(voxelData: { position: Vector3; voxelType: number; color: Color3 }[]): void {
-    console.log(`Creating ${voxelData.length} thin instances...`);
-
     // Clear previous
     this.clearVoxelInstances();
 
@@ -304,8 +272,6 @@ export class BabylonRenderer implements IRenderer {
       base.receiveShadows = true;
       this.thinInstanceBases.set(type, base);
     });
-
-    console.log(`Thin instance groups: ${this.thinInstanceBases.size}`);
   }
 
   // Clean up instances for specific voxel types

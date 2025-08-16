@@ -42,8 +42,6 @@ export class VoxelEngine implements IVoxelEngine {
     }
 
     try {
-      console.log('Initializing Voxel Engine...');
-      
       // Initialize systems in dependency order
       await this.initializeRenderer(options);
       
@@ -60,8 +58,6 @@ export class VoxelEngine implements IVoxelEngine {
       
       this.initialized = true;
       this.eventSystem.emit(EngineEvents.ENGINE_INITIALIZED, { options });
-      
-      console.log('Voxel Engine initialized successfully');
     } catch (error) {
       console.error('Failed to initialize Voxel Engine:', error);
       this.eventSystem.emit(EngineEvents.ERROR, { error, context: 'initialization' });
@@ -70,18 +66,14 @@ export class VoxelEngine implements IVoxelEngine {
   }
 
   private async initializeRenderer(options: EngineOptions): Promise<void> {
-    console.log('🎨 Initializing BabylonRenderer with canvas:', options.canvas);
     const { BabylonRenderer } = await import('../rendering/BabylonRenderer');
-    console.log('⚡ BabylonRenderer class imported, creating instance...');
     this.renderer = new BabylonRenderer(options.canvas);
-    console.log('✨ Babylon.js Renderer initialized with voxel instances');
     this.eventSystem.emit(EngineEvents.RENDERER_INITIALIZED);
   }
 
   private async initializePhysics(_options: EngineOptions): Promise<void> {
     const { PhysicsWorld } = await import('../physics/PhysicsWorld');
     this.physics = new PhysicsWorld();
-    console.log('Physics initialized');
     this.eventSystem.emit(EngineEvents.PHYSICS_INITIALIZED);
   }
 
@@ -94,7 +86,6 @@ export class VoxelEngine implements IVoxelEngine {
       (this.world as any).setRenderer(this.renderer);
     }
 
-    console.log('Babylon.js Voxel World initialized');
     this.eventSystem.emit(EngineEvents.WORLD_INITIALIZED);
 
     // Initialize boat after world and renderer are ready
@@ -104,14 +95,11 @@ export class VoxelEngine implements IVoxelEngine {
   private async initializeInput(options: EngineOptions): Promise<void> {
     const { InputManager } = await import('./InputManager');
     this.input = new InputManager(options.canvas);
-    console.log('Input initialized');
     this.eventSystem.emit(EngineEvents.INPUT_INITIALIZED);
   }
 
   private async initializeAudio(_options: EngineOptions): Promise<void> {
-    // Placeholder for audio initialization
-    // This will be implemented in a later task
-    console.log('Audio initialization placeholder');
+    // Audio initialization will be implemented in a future update
     this.eventSystem.emit(EngineEvents.AUDIO_INITIALIZED);
   }
 
@@ -133,8 +121,6 @@ export class VoxelEngine implements IVoxelEngine {
     
     this.gameLoop();
     this.eventSystem.emit(EngineEvents.ENGINE_STARTED);
-    
-    console.log('Voxel Engine started');
   }
 
   stop(): void {
@@ -151,7 +137,6 @@ export class VoxelEngine implements IVoxelEngine {
     }
     
     this.eventSystem.emit(EngineEvents.ENGINE_STOPPED);
-    console.log('Voxel Engine stopped');
   }
 
   pause(): void {
@@ -161,7 +146,6 @@ export class VoxelEngine implements IVoxelEngine {
     
     this.paused = true;
     this.eventSystem.emit(EngineEvents.ENGINE_PAUSED);
-    console.log('Voxel Engine paused');
   }
 
   resume(): void {
@@ -172,7 +156,6 @@ export class VoxelEngine implements IVoxelEngine {
     this.paused = false;
     this.lastFrameTime = performance.now(); // Reset frame time to avoid large delta
     this.eventSystem.emit(EngineEvents.ENGINE_RESUMED);
-    console.log('Voxel Engine resumed');
   }
 
   private gameLoop = (): void => {
@@ -282,8 +265,6 @@ export class VoxelEngine implements IVoxelEngine {
       previousMode, 
       currentMode: mode 
     });
-    
-    console.log(`Engine mode changed from ${previousMode} to ${mode}`);
   }
 
   getMode(): 'editor' | 'play' {
@@ -349,8 +330,6 @@ export class VoxelEngine implements IVoxelEngine {
   }
 
   dispose(): void {
-    console.log('Disposing Voxel Engine...');
-    
     this.stop();
     
     // Dispose systems in reverse order
@@ -381,8 +360,6 @@ export class VoxelEngine implements IVoxelEngine {
     
     this.eventSystem.clear();
     this.initialized = false;
-    
-    console.log('Voxel Engine disposed');
   }
 
   private async initializeBoatIfNeeded(): Promise<void> {
