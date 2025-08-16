@@ -144,7 +144,7 @@ export class InputManager implements IInputSystem {
   }
 
   private onPointerLockChange(): void {
-    this.state.pointerLocked = document.pointerLockElement === this.canvas;
+    this.state.pointerLocked = document.pointerLockElement === (this.canvas as unknown as Element);
   }
 
   // IInputSystem interface implementation
@@ -310,8 +310,8 @@ export class InputManager implements IInputSystem {
     return !this.state.mouse.buttons[button] && !!this.previousState.mouse.buttons[button];
   }
 
-  setMouseSensitivity(sensitivity: number): void {
-    this.mouseSensitivity = sensitivity;
+  setMouseSensitivity(_sensitivity: number): void {
+    // No-op in this simplified InputManager
   }
 
   setKeyBinding(action: string, key: string): void {

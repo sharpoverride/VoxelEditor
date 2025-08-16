@@ -56,26 +56,20 @@ async function initializeEngine() {
     updateUIButtons();
   });
 
-  eventSystem.on(EngineEvents.ENGINE_RESUMED, () => {
-    console.log('Engine resumed!');
-    window.engineUI?.updateStatus('Running');
-    updateUIButtons();
-  });
-
-  eventSystem.on(EngineEvents.MODE_CHANGED, (data) => {
+  eventSystem.on(EngineEvents.MODE_CHANGED, (data: any) => {
     console.log(`Mode changed from ${data.previousMode} to ${data.currentMode}`);
     window.engineUI?.updateMode(data.currentMode);
     updateUIButtons();
   });
 
-  eventSystem.on(EngineEvents.FRAME_END, (data) => {
+eventSystem.on(EngineEvents.FRAME_END, (data: any) => {
     // Update FPS display every few frames to avoid too frequent updates
     if (Math.random() < 0.1) { // Update ~10% of frames
       window.engineUI?.updateFPS(Math.round(data.fps));
     }
   });
 
-  eventSystem.on(EngineEvents.ERROR, (data) => {
+eventSystem.on(EngineEvents.ERROR, (data: any) => {
     console.error('Engine error:', data);
     window.engineUI?.updateStatus(`Error: ${data.error?.message || 'Unknown error'}`);
   });

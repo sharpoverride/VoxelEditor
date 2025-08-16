@@ -39,7 +39,7 @@ export class BabylonRenderer implements IRenderer {
   private thinInstanceBases: Map<number, Mesh> = new Map();
   private voxelSize: number = 1.0;
   private waterMesh: Mesh | null = null;
-  private waterLevelY: number = 8;
+  private waterLevelY: number = 2;
   
   // Post-processing
   private bloomEffect?: PostProcess;
@@ -234,20 +234,6 @@ export class BabylonRenderer implements IRenderer {
     console.log('Post-processing disabled for initial implementation');
   }
 
-  private createTestCube(): void {
-    // Create a simple test cube to verify rendering works
-    const testCube = MeshBuilder.CreateBox('testCube', { size: 2 }, this.scene);
-    testCube.position = new Vector3(0, 1, 0);
-    
-    const testMaterial = new StandardMaterial('testMaterial', this.scene);
-    testMaterial.diffuseColor = new Color3(1, 0.5, 0); // Orange color
-    testCube.material = testMaterial;
-    
-    testCube.receiveShadows = true;
-    this.shadowGenerator.addShadowCaster(testCube);
-    
-    console.log('Test cube created successfully!');
-  }
 
   private updatePerformanceStats(): void {
     const now = performance.now();
@@ -498,7 +484,7 @@ export class BabylonRenderer implements IRenderer {
     this.camera.maxZ = distance;
   }
 
-  setLODLevels(levels: LODLevel[]): void {
+  setLODLevels(_levels: LODLevel[]): void {
     // Implement LOD logic if needed
   }
 

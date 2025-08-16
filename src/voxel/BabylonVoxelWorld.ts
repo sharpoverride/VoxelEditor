@@ -1,8 +1,6 @@
 import { Vector3, Color3 } from '@babylonjs/core';
-import * as CANNON from 'cannon-es';
 import { IWorldManager, Voxel, VoxelChunk, BoundingBox, WorldMetadata } from '../core/interfaces/IWorldManager';
-import { PhysicsWorld } from '../physics/PhysicsWorld';
-import { TerrainGenerator } from './TerrainGenerator';
+import { SimpleTerrainGenerator } from './SimpleTerrainGenerator';
 import { BabylonRenderer } from '../rendering/BabylonRenderer';
 
 export interface VoxelType {
@@ -31,28 +29,23 @@ export interface BabylonChunk {
 
 export class BabylonVoxelWorld implements IWorldManager {
   private chunks: Map<string, BabylonChunk> = new Map();
-  private physics: PhysicsWorld;
+  // private physics: any | null = null;
   private renderer: BabylonRenderer | null = null;
   
   // World configuration
   private readonly chunkSize = 16;
-  private readonly worldHeight = 256;
   private readonly voxelSize = 0.5; // Smaller voxels for finer appearance
   
   // Voxel types
   private voxelTypes: Map<number, VoxelType> = new Map();
   
   // Terrain generation
-  private terrain: TerrainGenerator;
+  private terrain: SimpleTerrainGenerator | null = null;
   
   // Performance optimization
-  private lastUpdatePosition: Vector3 | null = null;
-  private updateThreshold = 10; // Update when camera moves 10 units
   
-  constructor(physics: PhysicsWorld) {
-    this.physics = physics;
+  constructor() {
     this.initializeVoxelTypes();
-    this.terrain = new TerrainGenerator(1337666); // Fixed seed for consistent terrain
   }
 
   private initializeVoxelTypes(): void {
@@ -296,7 +289,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     };
   }
 
-  setMetadata(metadata: WorldMetadata): void {
+  setMetadata(_metadata: WorldMetadata): void {
     // For now, this doesn't modify any internal state, just a stub
   }
 
@@ -309,7 +302,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     return this.getVoxelFromInterface(x, y, z);
   }
 
-  setRenderDistance(distance: number): void {
+  setRenderDistance(_distance: number): void {
     // Implement render distance logic if needed
   }
 
@@ -359,7 +352,7 @@ export class BabylonVoxelWorld implements IWorldManager {
           const voxelIndex = this.getVoxelIndex(x, y, z);
           
           // Get voxel type from terrain generator
-          const voxelType = this.terrain.getVoxelTypeAt(worldX, worldY, worldZ);
+          const voxelType = this.terrain ? this.terrain.getVoxelTypeAt(worldX, worldY, worldZ) : 0;
           
           chunk.voxels[voxelIndex] = voxelType;
         }
@@ -414,7 +407,7 @@ export class BabylonVoxelWorld implements IWorldManager {
 
           // Determine logical world coordinates (unscaled)
           const logicalY = chunk.y * this.chunkSize + y;
-          const seaLevel = this.terrain.getGroundLevel();
+          const seaLevel = this.terrain ? this.terrain.getGroundLevel() : 0;
 
           // Make grass (green) voxels at level 5 and higher (>= seaLevel + 5) use their green with a subtle tint
           if (voxelType === 10 && logicalY >= seaLevel + 5) {
@@ -442,36 +435,10 @@ export class BabylonVoxelWorld implements IWorldManager {
     console.log(`Generated ${chunk.voxelInstanceData.length} voxel instances for chunk (greenTint=${greenTintCount}, sandy=${sandyCount})`);
   }
 
-  private hasVisibleFace(chunk: BabylonChunk, x: number, y: number, z: number): boolean {
-    const directions = [
-      [0, 1, 0], [0, -1, 0], // Up, Down
-      [1, 0, 0], [-1, 0, 0], // Right, Left  
-      [0, 0, 1], [0, 0, -1]  // Front, Back
-    ];
-    
-    for (const [dx, dy, dz] of directions) {
-      const neighborX = x + dx;
-      const neighborY = y + dy;
-      const neighborZ = z + dz;
-      
-      // Check if neighbor is air
-      let neighborIsAir = true;
-      
-      if (neighborX >= 0 && neighborX < this.chunkSize &&
-          neighborY >= 0 && neighborY < this.chunkSize &&
-          neighborZ >= 0 && neighborZ < this.chunkSize) {
-        const neighborIndex = this.getVoxelIndex(neighborX, neighborY, neighborZ);
-        const neighborType = chunk.voxels[neighborIndex];
-        neighborIsAir = neighborType === 0;
-      }
-      
-      if (neighborIsAir) {
-        return true; // At least one face is visible
-      }
-    }
-    
-    return false; // No visible faces
-  }
+  // private hasVisibleFace(_chunk: BabylonChunk, _x: number, _y: number, _z: number): boolean {
+  //   // Stubbed: return true; full neighbor checks removed
+  //   return true;
+  // }
 
   private updateRendererInstances(): void {
     if (!this.renderer) return;
@@ -490,55 +457,13 @@ export class BabylonVoxelWorld implements IWorldManager {
   }
 
   // IWorldManager interface implementation
-  updateChunkLoading(cameraPosition: any): void {
-    // Convert camera position to Babylon.js Vector3 if needed
-    const position = cameraPosition as Vector3;
-    
-    // Optimization: only update if camera moved significantly
-    if (this.lastUpdatePosition && 
-        Vector3.Distance(position, this.lastUpdatePosition) < this.updateThreshold) {
-      return;
-    }
-    
-    this.lastUpdatePosition = position.clone();
-    
-    const chunkX = Math.floor(position.x / (this.chunkSize * this.voxelSize));
-    const chunkY = Math.floor(position.y / (this.chunkSize * this.voxelSize));
-    const chunkZ = Math.floor(position.z / (this.chunkSize * this.voxelSize));
-    
-    const renderDistance = 8; // Larger render distance to see more islands and water
-    let chunksGenerated = false;
-    
-    console.log(`Updating chunk loading around position ${chunkX}, ${chunkY}, ${chunkZ}`);
-    
-    // Generate chunks around camera with vertical range for water and islands
-    for (let dx = -renderDistance; dx <= renderDistance; dx++) {
-      for (let dy = -3; dy <= 4; dy++) { // Extended vertical range to include water depths and island heights
-        for (let dz = -renderDistance; dz <= renderDistance; dz++) {
-          const cx = chunkX + dx;
-          const cy = chunkY + dy;
-          const cz = chunkZ + dz;
-          
-          const chunkKey = this.getChunkKey(cx, cy, cz);
-          if (!this.chunks.has(chunkKey)) {
-            console.log(`Generating chunk at ${cx}, ${cy}, ${cz}`);
-            this.generateChunk(cx, cy, cz);
-            chunksGenerated = true;
-          }
-        }
-      }
-    }
-    
-    // Update renderer if chunks were generated
-    if (chunksGenerated) {
-      console.log('Updating renderer with new chunks');
-      this.updateRendererInstances();
-    }
+  updateChunkLoading(_cameraPosition: any): void {
+    // Intentionally no-op: world builds instances in setRenderer and manual edits update immediately.
   }
 
   dispose(): void {
     // Clear all chunks
-    this.chunks.forEach(chunk => {
+    this.chunks.forEach((_chunk) => {
       // No individual mesh disposal needed for ThinInstances
     });
     
@@ -601,17 +526,23 @@ export class BabylonVoxelWorld implements IWorldManager {
     return this.voxelSize;
   }
 
-  // Set the renderer reference for ThinInstance updates
+  // Set the renderer reference and build islands without chunking
   setRenderer(renderer: BabylonRenderer): void {
     this.renderer = renderer;
 
-    // Inform renderer about current voxel size and water level alignment
+    // Configure renderer scale
     this.renderer.setVoxelSize(this.voxelSize);
-    // Lower water slightly (1 world unit) to expose beaches with smaller voxels
-    this.renderer.setWaterLevelY(this.terrain.getGroundLevel() * this.voxelSize - 1.0);
-    
-    // Update renderer with existing chunk data
-    this.updateRendererInstances();
+
+    // Create simple terrain around the current camera (ship spawn aligns with camera)
+    const cam = this.renderer.getCamera();
+    const shipPos = cam ? cam.position : new Vector3(0, 0, 0);
+    this.terrain = new SimpleTerrainGenerator({ x: shipPos.x, z: shipPos.z }, this.voxelSize, 1337);
+
+    // Align water plane exactly to sea level (no offset)
+    this.renderer.setWaterLevelY(this.terrain.getGroundLevel() * this.voxelSize);
+
+    // Build all island instances in one pass (no chunking)
+    this.buildIslandInstances();
   }
   
   // Get loaded chunks for debugging/monitoring
@@ -648,6 +579,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     const vx = Math.floor(x / this.voxelSize);
     const vy = Math.floor(y / this.voxelSize);
     const vz = Math.floor(z / this.voxelSize);
+    if (!this.terrain) return false;
     const type = this.terrain.getVoxelTypeAt(vx, vy, vz);
     const info = this.voxelTypes.get(type);
     return !!info && info.solid;
@@ -658,6 +590,7 @@ export class BabylonVoxelWorld implements IWorldManager {
     const vx = Math.floor(x / this.voxelSize);
     const vy = Math.floor(y / this.voxelSize);
     const vz = Math.floor(z / this.voxelSize);
+    if (!this.terrain) return false;
     const type = this.terrain.getVoxelTypeAt(vx, vy, vz);
     // Exclude water-type voxels (5: deep_water, 6: water)
     if (type === 5 || type === 6) return false;
@@ -667,5 +600,47 @@ export class BabylonVoxelWorld implements IWorldManager {
 
   getVoxelWorldScale(): number {
     return this.voxelSize;
+  }
+
+  // Build all island voxels at once without chunking and send to renderer
+  private buildIslandInstances(): void {
+    if (!this.renderer || !this.terrain) return;
+
+    const instances: Array<{ position: Vector3; voxelType: number; color: Color3 }> = [];
+
+    const centers = this.terrain!.getIslandCenters();
+    const sea = this.terrain!.getGroundLevel();
+
+    for (const c of centers) {
+      const minX = c.x - c.radius;
+      const maxX = c.x + c.radius;
+      const minZ = c.z - c.radius;
+      const maxZ = c.z + c.radius;
+
+      for (let x = minX; x <= maxX; x++) {
+        for (let z = minZ; z <= maxZ; z++) {
+          const dx = x - c.x;
+          const dz = z - c.z;
+          if (dx * dx + dz * dz > c.radius * c.radius) continue;
+
+          const surfaceY = this.terrain!.getSurfaceY(x, z);
+          if (surfaceY < sea) continue;
+
+          // Choose sand for the very first island level above sea, grass otherwise
+          const voxelType = surfaceY <= sea + 1 ? 7 : 10;
+          const wx = x * this.voxelSize;
+          const wy = surfaceY * this.voxelSize;
+          const wz = z * this.voxelSize;
+
+          const color = voxelType === 7
+            ? new Color3().fromHexString('#' + (0xC2B280).toString(16))
+            : new Color3().fromHexString('#' + (0x4CAF50).toString(16));
+
+          instances.push({ position: new Vector3(wx, wy, wz), voxelType, color });
+        }
+      }
+    }
+
+    this.renderer.createVoxelInstances(instances);
   }
 }

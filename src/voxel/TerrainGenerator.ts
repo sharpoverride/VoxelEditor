@@ -2,7 +2,7 @@ import { PerlinNoise } from '../utils/PerlinNoise';
 
 export class TerrainGenerator {
   private noise: PerlinNoise;
-  private seaLevel: number = 8; // water plane height
+  private seaLevel: number = 2; // water plane height
 
   // Tunable parameters for islands, channels, and rivers
   private islandRadius: number = 1200; // larger islands (~2400 diameter) and bigger water buffer to next land
@@ -17,7 +17,7 @@ export class TerrainGenerator {
   private riverFreq: number = 0.01; // lower frequency -> long meanders
   private riverWidth: number = 0.06; // normalized width around ridge line
   private riverDepth: number = 3.5; // how much to carve rivers
-  private riverBankSandWidth: number = 1.2; // vertical tolerance for sand along rivers
+  // private _riverBankSandWidth: number = 1.2; // vertical tolerance for sand along rivers
 
   constructor(seed: number = 1337666) {
     this.noise = new PerlinNoise(seed);

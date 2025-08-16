@@ -78,7 +78,7 @@ export function createBabylonTest() {
     });
 
     document.addEventListener('pointerlockchange', () => {
-      isPointerLocked = document.pointerLockElement === canvas;
+      isPointerLocked = document.pointerLockElement === (canvas as unknown as Element);
     });
 
     // Basic WASD movement

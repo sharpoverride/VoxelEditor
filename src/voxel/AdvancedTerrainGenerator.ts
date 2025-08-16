@@ -1,4 +1,3 @@
-import { PerlinNoise } from '../utils/PerlinNoise';
 
 // Deterministic 2D random function (from provided code)
 function det_random_2d(seed: number, layers: number, layer: number, x: number, y: number): number {
@@ -152,7 +151,7 @@ function pnoise(i: number, j: number, mseed: number, rsize: number): number {
 
 export class AdvancedTerrainGenerator {
     private seed: number;
-    private groundLevel: number = 8;
+    private groundLevel: number = 2;
 
     constructor(seed: number = 1337666) {
         this.seed = seed;

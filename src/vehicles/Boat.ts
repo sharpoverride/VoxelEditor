@@ -1,4 +1,4 @@
-import { Vector3, MeshBuilder, StandardMaterial, Color3, Mesh } from '@babylonjs/core';
+import { MeshBuilder, StandardMaterial, Color3, Mesh } from '@babylonjs/core';
 
 // Minimal interfaces from renderer/world used by the boat
 interface RendererLike {
@@ -71,44 +71,6 @@ export class BoatController {
     this.position = { x: camPos.x, y, z: camPos.z };
   }
 
-  // Check if boat would be intersecting solid island beyond allowed penetrationDepth voxels
-  private isIslandCollisionAt(x: number, y: number, z: number, penetrationVoxelsAllowed: number): boolean {
-    // Sample a small footprint under/around the hull
-    const halfW = 1.25; // half width
-    const halfD = 3.0;  // half depth
-    const samples = 6;
-
-    // Allow first N voxels of penetration into an island along forward direction only
-    // We'll sample points and check how deep into solid they are along local forward
-    for (let sx = -samples; sx <= samples; sx++) {
-      for (let sz = -samples; sz <= samples; sz++) {
-        const px = x + (sx / samples) * halfW * 2;
-        const pz = z + (sz / samples) * halfD * 2;
-        // Sample at water surface to avoid seabed detection
-        const py = this.renderer.getWaterLevelY() + 0.05;
-
-        // If solid at this footprint sample, determine forward-depth penetration
-        const isLand = (this.world as any).isLandAtWorld ? (this.world as any).isLandAtWorld(px, py, pz) : this.world.isSolidAtWorld(px, py, pz);
-        if (isLand) {
-          // Project point into boat local space to measure forward penetration
-          const dx = px - x;
-          const dz = pz - z;
-          const localFwd = { x: Math.sin(this.heading), z: Math.cos(this.heading) };
-          const forwardDepth = dx * localFwd.x + dz * localFwd.z; // positive into bow
-
-          // Convert allowed depth from voxels to world units
-          const allowed = penetrationVoxelsAllowed * this.world.getVoxelWorldScale();
-
-          if (Math.abs(forwardDepth) > allowed) {
-            return true; // too deep into island (bow or stern)
-          }
-        }
-      }
-    }
-
-    return false;
-  }
-
   update(dt: number, input: any) {
     // Toggle collision debug with 'K'
     if (input && input.isKeyJustPressed && input.isKeyJustPressed('KeyK')) {
@@ -145,7 +107,6 @@ export class BoatController {
     const nextY = seaY + this.buoyancyOffset;
 
     // Collision disabled: always advance position without blocking
-    const collides = false;
     this.lastCollides = false;
 
     this.position.x = next.x;

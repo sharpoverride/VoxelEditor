@@ -1,6 +1,5 @@
 import { IVoxelEngine, EngineOptions } from './interfaces/IVoxelEngine';
 import { IRenderer } from './interfaces/IRenderer';
-import { IPhysicsSystem } from './interfaces/IPhysicsSystem';
 import { IWorldManager } from './interfaces/IWorldManager';
 import { IInputSystem } from './interfaces/IInputSystem';
 import { IAudioSystem } from './interfaces/IAudioSystem';
@@ -8,7 +7,7 @@ import { EventSystem, IEventSystem, EngineEvents } from './events/EventSystem';
 
 export class VoxelEngine implements IVoxelEngine {
   private renderer: IRenderer | null = null;
-  private physics: IPhysicsSystem | null = null;
+  private physics: any | null = null;
   private world: IWorldManager | null = null;
   private input: IInputSystem | null = null;
   private audio: IAudioSystem | null = null;
@@ -79,16 +78,16 @@ export class VoxelEngine implements IVoxelEngine {
     this.eventSystem.emit(EngineEvents.RENDERER_INITIALIZED);
   }
 
-  private async initializePhysics(options: EngineOptions): Promise<void> {
+  private async initializePhysics(_options: EngineOptions): Promise<void> {
     const { PhysicsWorld } = await import('../physics/PhysicsWorld');
     this.physics = new PhysicsWorld();
     console.log('Physics initialized');
     this.eventSystem.emit(EngineEvents.PHYSICS_INITIALIZED);
   }
 
-  private async initializeWorld(options: EngineOptions): Promise<void> {
+  private async initializeWorld(_options: EngineOptions): Promise<void> {
     const { BabylonVoxelWorld } = await import('../voxel/BabylonVoxelWorld');
-    this.world = new BabylonVoxelWorld(this.physics as any);
+    this.world = new BabylonVoxelWorld();
 
     // Set the renderer reference for ThinInstance updates
     if (this.renderer && this.world && 'setRenderer' in this.world) {
@@ -109,7 +108,7 @@ export class VoxelEngine implements IVoxelEngine {
     this.eventSystem.emit(EngineEvents.INPUT_INITIALIZED);
   }
 
-  private async initializeAudio(options: EngineOptions): Promise<void> {
+  private async initializeAudio(_options: EngineOptions): Promise<void> {
     // Placeholder for audio initialization
     // This will be implemented in a later task
     console.log('Audio initialization placeholder');
@@ -239,7 +238,7 @@ export class VoxelEngine implements IVoxelEngine {
       cam.position.x = boatPos.x - offsetX;
       cam.position.y = boatPos.y + height;
       cam.position.z = boatPos.z - offsetZ;
-      this.renderer.setCameraTarget(boatPos.x, boatPos.y + 1.5, boatPos.z);
+      (this.renderer as any).setCameraTarget(boatPos.x, boatPos.y + 1.5, boatPos.z);
     }
     
     // Update physics
@@ -299,7 +298,7 @@ export class VoxelEngine implements IVoxelEngine {
     return this.renderer;
   }
 
-  getPhysics(): IPhysicsSystem {
+  getPhysics(): any {
     if (!this.physics) {
       throw new Error('Physics system not initialized');
     }
